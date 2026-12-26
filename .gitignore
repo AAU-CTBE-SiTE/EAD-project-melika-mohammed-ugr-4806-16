@@ -19,3 +19,5 @@ buildNumber.properties
 node_modules/
 .idea/
 .vscode/
+spec.pdf
+guide.pdf
