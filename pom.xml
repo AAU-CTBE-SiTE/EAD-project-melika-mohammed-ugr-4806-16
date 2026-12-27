@@ -19,7 +19,9 @@
     <description>Parent project for the Equb Manager services</description>
 
     <modules>
+        <module>config-server</module>
         <module>eureka-server</module>
+        <module>api-gateway</module>
     </modules>
 
     <properties>
