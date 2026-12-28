@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.equb.auth.config.SecurityConfig;
+import com.equb.auth.config.SecurityErrorHandler;
 import com.equb.auth.dto.LoginResponse;
 import com.equb.auth.dto.UserResponse;
 import com.equb.auth.entity.Role;
@@ -29,7 +30,7 @@ import org.springframework.test.web.servlet.ResultActions;
 
 // Starts only the web layer. The settings come from src/test/resources/application.yml.
 @WebMvcTest(AuthController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, SecurityErrorHandler.class})
 class AuthControllerTest {
 
     private static final String VALID_BODY = """
