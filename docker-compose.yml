@@ -1,0 +1,76 @@
+name: equb-manager
+
+services:
+  config-server:
+    build:
+      context: .
+      dockerfile: config-server/Dockerfile
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      CONFIG_REPO_URL: ${CONFIG_REPO_URL:?Copy .env.example to .env first}
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8888/actuator/health"]
+      # Each check also contacts GitHub, so it runs less often than the others.
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      # While starting, check every 3 seconds. Failures do not count yet.
+      start_period: 90s
+      start_interval: 3s
+
+  eureka-server:
+    build:
+      context: .
+      dockerfile: eureka-server/Dockerfile
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8761/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
+      start_interval: 3s
+
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    # Jaeger 2 ignores the old QUERY_BASE_PATH variable. This is the new form.
+    command: ["--set=extensions.jaeger_query.base_path=/jaeger"]
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:13133/status"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+      start_interval: 3s
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: api-gateway/Dockerfile
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      CONFIG_SERVER_URL: http://config-server:8888
+      JAEGER_URL: http://jaeger:16686
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:?Copy .env.example to .env first}
+    # The only port that is open on the laptop.
+    ports:
+      - "8080:8080"
+    mem_limit: 384m
+    depends_on:
+      config-server:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+      jaeger:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
+      start_interval: 3s
