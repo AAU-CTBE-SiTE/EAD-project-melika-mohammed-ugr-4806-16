@@ -1,0 +1,23 @@
+# Files that Docker must not copy into the image build.
+
+# Secrets
+.env
+
+# Build output and downloaded packages
+**/target
+**/node_modules
+
+# Git, CI and editor files
+.git
+.github
+.idea
+.vscode
+
+# Not needed to build the jars. Leaving them out also keeps the build cache valid.
+*.md
+*.pdf
+.env.example
+.gitignore
+.dockerignore
+docker-compose.yml
+**/Dockerfile
