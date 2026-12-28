@@ -1,0 +1,16 @@
+# Replaces the main application.yml during tests, so they need no Config Server or Eureka.
+spring:
+  application:
+    name: auth-user-service
+  cloud:
+    config:
+      enabled: false
+
+eureka:
+  client:
+    enabled: false
+
+app:
+  jwt:
+    secret: test-secret-that-is-longer-than-32-characters
+    expiration-minutes: 60
