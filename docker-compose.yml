@@ -74,3 +74,55 @@ services:
       retries: 5
       start_period: 90s
       start_interval: 3s
+
+  auth-db:
+    image: postgres:16.16-alpine
+    environment:
+      POSTGRES_DB: auth_db
+      POSTGRES_USER: ${DB_USER:?Copy .env.example to .env first}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Copy .env.example to .env first}
+    # The data lives in this volume, so it stays after "docker compose down".
+    volumes:
+      - auth-db-data:/var/lib/postgresql/data
+    mem_limit: 256m
+    healthcheck:
+      # "$$" gives the container a single "$", so it reads its own variables.
+      # On the first start PostgreSQL sets itself up without a network port.
+      # "-h 127.0.0.1" makes the check wait until that is finished.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+      start_interval: 3s
+
+  auth-user-service:
+    build:
+      context: .
+      dockerfile: auth-user-service/Dockerfile
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      CONFIG_SERVER_URL: http://config-server:8888
+      DB_USER: ${DB_USER:?Copy .env.example to .env first}
+      DB_PASSWORD: ${DB_PASSWORD:?Copy .env.example to .env first}
+      JWT_SECRET: ${JWT_SECRET:?Copy .env.example to .env first}
+      DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:?Copy .env.example to .env first}
+    # More than the other services, because it also runs JPA and Spring Security.
+    mem_limit: 512m
+    depends_on:
+      auth-db:
+        condition: service_healthy
+      config-server:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8081/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
+      start_interval: 3s
+
+volumes:
+  auth-db-data:

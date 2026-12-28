@@ -1,0 +1,8 @@
+# Extra file for running auth-user-service from IntelliJ. It only opens the database port.
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d auth-db
+services:
+  auth-db:
+    ports:
+      # 5433 on the laptop goes to 5432 in the container.
+      # 127.0.0.1 means that only this laptop can connect.
+      - "127.0.0.1:5433:5432"
