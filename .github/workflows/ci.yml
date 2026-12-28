@@ -23,3 +23,11 @@ jobs:
         with:
           name: test-reports
           path: '**/target/*-reports/'
+  images:
+    needs: build-and-test
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Docker images
+        run: cp .env.example .env && docker compose build
