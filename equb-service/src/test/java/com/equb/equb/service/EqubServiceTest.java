@@ -12,18 +12,29 @@ import com.equb.equb.dto.CreateEqubRequest;
 import com.equb.equb.dto.EqubDetailResponse;
 import com.equb.equb.dto.EqubResponse;
 import com.equb.equb.dto.MemberResponse;
+import com.equb.equb.dto.MyEqubResponse;
 import com.equb.equb.dto.PageResponse;
+import com.equb.equb.dto.RoundResponse;
 import com.equb.equb.entity.Equb;
 import com.equb.equb.entity.EqubStatus;
 import com.equb.equb.entity.Membership;
+import com.equb.equb.entity.Round;
+import com.equb.equb.entity.RoundStatus;
 import com.equb.equb.exception.AlreadyMemberException;
 import com.equb.equb.exception.EqubFullException;
 import com.equb.equb.exception.EqubNotFoundException;
 import com.equb.equb.exception.MemberLimitTooHighException;
+import com.equb.equb.exception.NotEnoughMembersException;
 import com.equb.equb.exception.WrongEqubStateException;
 import com.equb.equb.repository.EqubRepository;
 import com.equb.equb.repository.MembershipRepository;
+import com.equb.equb.repository.RoundRepository;
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,6 +55,12 @@ class EqubServiceTest {
 
     private static final Long EQUB_ID = 5L;
 
+    private static final LocalDate TODAY = LocalDate.of(2027, 1, 10);
+
+    // The clock always says this moment. It is still 9 January in UTC, but already 10 January in Addis Ababa.
+    private static final Clock CLOCK = Clock.fixed(
+            Instant.parse("2027-01-09T22:00:00Z"), ZoneId.of("Africa/Addis_Ababa"));
+
     // Page 1 is the second page, because pages start at 0.
     private static final PageRequest SECOND_PAGE = PageRequest.of(1, 2, Sort.by("id"));
 
@@ -53,6 +70,9 @@ class EqubServiceTest {
     @Mock
     private MembershipRepository membershipRepository;
 
+    @Mock
+    private RoundRepository roundRepository;
+
     private final EqubProperties properties = new EqubProperties();
 
     private EqubService equbService;
@@ -60,7 +80,9 @@ class EqubServiceTest {
     @BeforeEach
     void setUp() {
         properties.setMaxMembers(12);
-        equbService = new EqubService(equbRepository, membershipRepository, properties);
+        // The "shuffle" of these tests turns the list around, so the result is always known.
+        equbService = new EqubService(equbRepository, membershipRepository, roundRepository, properties,
+                Collections::reverse, CLOCK);
     }
 
     private static Equb equbWith(EqubStatus status) {
@@ -81,7 +103,7 @@ class EqubServiceTest {
         EqubResponse response = equbService.create(requestWithLimit(12), 1L);
 
         assertThat(response).isEqualTo(new EqubResponse(
-                null, "Family", new BigDecimal("500.00"), 12, 30, EqubStatus.DRAFT, 1L));
+                null, "Family", new BigDecimal("500.00"), 12, 30, null, EqubStatus.DRAFT, 1L));
     }
 
     @Test
@@ -184,11 +206,101 @@ class EqubServiceTest {
     }
 
     @Test
+    void startSavesTheShuffledOrderAndCreatesRoundOne() {
+        Equb equb = equbWith(EqubStatus.OPEN);
+        Membership abebe = new Membership(equb, 7L, "abebe");
+        Membership sara = new Membership(equb, 8L, "sara");
+        Membership dawit = new Membership(equb, 9L, "dawit");
+        when(equbRepository.findByIdForUpdate(EQUB_ID)).thenReturn(Optional.of(equb));
+        when(membershipRepository.findByEqubIdOrderById(EQUB_ID)).thenReturn(List.of(abebe, sara, dawit));
+
+        EqubResponse response = equbService.start(EQUB_ID);
+
+        assertThat(response.status()).isEqualTo(EqubStatus.ACTIVE);
+        assertThat(response.startDate()).isEqualTo(TODAY);
+        assertThat(dawit.getPayoutOrder()).isEqualTo(1);
+        assertThat(sara.getPayoutOrder()).isEqualTo(2);
+        assertThat(abebe.getPayoutOrder()).isEqualTo(3);
+        ArgumentCaptor<Round> saved = ArgumentCaptor.forClass(Round.class);
+        verify(roundRepository).save(saved.capture());
+        assertThat(saved.getValue().getEqub()).isSameAs(equb);
+        assertThat(saved.getValue().getRoundNo()).isEqualTo(1);
+        assertThat(saved.getValue().getRecipient()).isSameAs(dawit);
+        assertThat(saved.getValue().getStatus()).isEqualTo(RoundStatus.COLLECTING);
+        assertThat(saved.getValue().getDueDate()).isEqualTo(LocalDate.of(2027, 2, 9));
+    }
+
+    @Test
+    void startWorksWithExactlyTwoMembers() {
+        Equb equb = equbWith(EqubStatus.OPEN);
+        when(equbRepository.findByIdForUpdate(EQUB_ID)).thenReturn(Optional.of(equb));
+        when(membershipRepository.findByEqubIdOrderById(EQUB_ID)).thenReturn(
+                List.of(new Membership(equb, 7L, "abebe"), new Membership(equb, 8L, "sara")));
+
+        assertThat(equbService.start(EQUB_ID).status()).isEqualTo(EqubStatus.ACTIVE);
+    }
+
+    @Test
+    void startFailsWithOneMember() {
+        Equb equb = equbWith(EqubStatus.OPEN);
+        when(equbRepository.findByIdForUpdate(EQUB_ID)).thenReturn(Optional.of(equb));
+        when(membershipRepository.findByEqubIdOrderById(EQUB_ID)).thenReturn(
+                List.of(new Membership(equb, 7L, "abebe")));
+
+        assertThatThrownBy(() -> equbService.start(EQUB_ID))
+                .isInstanceOf(NotEnoughMembersException.class)
+                .hasMessage("An equb needs at least 2 members to start. This one has 1");
+        assertThat(equb.getStatus()).isEqualTo(EqubStatus.OPEN);
+        verify(roundRepository, never()).save(any());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = EqubStatus.class, names = "OPEN", mode = EnumSource.Mode.EXCLUDE)
+    void startFailsInEveryOtherState(EqubStatus status) {
+        when(equbRepository.findByIdForUpdate(EQUB_ID)).thenReturn(Optional.of(equbWith(status)));
+
+        assertThatThrownBy(() -> equbService.start(EQUB_ID))
+                .isInstanceOf(WrongEqubStateException.class)
+                .hasMessage("You cannot start this equb because it is " + status);
+        verify(roundRepository, never()).save(any());
+    }
+
+    @Test
+    void findRoundsReturnsTheRoundsWithTheirRecipients() {
+        Equb equb = equbWith(EqubStatus.ACTIVE);
+        LocalDate dueDate = LocalDate.of(2027, 2, 9);
+        when(equbRepository.existsById(EQUB_ID)).thenReturn(true);
+        when(roundRepository.findByEqubIdWithRecipient(EQUB_ID)).thenReturn(
+                List.of(new Round(equb, 1, new Membership(equb, 7L, "abebe"), dueDate)));
+
+        assertThat(equbService.findRounds(EQUB_ID)).containsExactly(
+                new RoundResponse(1, new MemberResponse(7L, "abebe"), RoundStatus.COLLECTING, dueDate, null));
+    }
+
+    @Test
+    void myEqubsShowMyTurnAndItsDueDate() {
+        Equb started = equbWith(EqubStatus.ACTIVE);
+        started.setStartDate(TODAY);
+        Membership withTurn = new Membership(started, 7L, "abebe");
+        withTurn.setPayoutOrder(2);
+        Equb notStarted = equbWith(EqubStatus.OPEN);
+        when(membershipRepository.findByUserIdWithEqub(7L)).thenReturn(
+                List.of(withTurn, new Membership(notStarted, 7L, "abebe")));
+
+        // Turn 2 with 30 days in each round is 60 days after the start.
+        assertThat(equbService.findMyEqubs(7L)).containsExactly(
+                new MyEqubResponse(EqubResponse.from(started), 2, LocalDate.of(2027, 3, 11)),
+                new MyEqubResponse(EqubResponse.from(notStarted), null, null));
+    }
+
+    @Test
     void everyMethodFailsWhenTheEqubDoesNotExist() {
         assertThatThrownBy(() -> equbService.findEqub(9L)).isInstanceOf(EqubNotFoundException.class);
         assertThatThrownBy(() -> equbService.open(9L)).isInstanceOf(EqubNotFoundException.class);
         assertThatThrownBy(() -> equbService.cancel(9L)).isInstanceOf(EqubNotFoundException.class);
         assertThatThrownBy(() -> equbService.join(9L, 7L, "abebe")).isInstanceOf(EqubNotFoundException.class);
+        assertThatThrownBy(() -> equbService.start(9L)).isInstanceOf(EqubNotFoundException.class);
+        assertThatThrownBy(() -> equbService.findRounds(9L)).isInstanceOf(EqubNotFoundException.class);
     }
 
     @Test

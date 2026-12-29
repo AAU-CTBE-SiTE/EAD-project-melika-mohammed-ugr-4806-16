@@ -17,16 +17,21 @@ import com.equb.equb.dto.CreateEqubRequest;
 import com.equb.equb.dto.EqubDetailResponse;
 import com.equb.equb.dto.EqubResponse;
 import com.equb.equb.dto.MemberResponse;
+import com.equb.equb.dto.MyEqubResponse;
 import com.equb.equb.dto.PageResponse;
+import com.equb.equb.dto.RoundResponse;
 import com.equb.equb.entity.EqubStatus;
+import com.equb.equb.entity.RoundStatus;
 import com.equb.equb.exception.AlreadyMemberException;
 import com.equb.equb.exception.EqubFullException;
 import com.equb.equb.exception.EqubNotFoundException;
 import com.equb.equb.exception.MemberLimitTooHighException;
+import com.equb.equb.exception.NotEnoughMembersException;
 import com.equb.equb.exception.WrongEqubStateException;
 import com.equb.equb.service.EqubService;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -64,7 +69,7 @@ class EqubControllerTest {
     private EqubService equbService;
 
     private static EqubResponse equbWith(EqubStatus status) {
-        return new EqubResponse(5L, "Family", new BigDecimal("500.50"), 3, 30, status, 1L);
+        return new EqubResponse(5L, "Family", new BigDecimal("500.50"), 3, 30, null, status, 1L);
     }
 
     private ResultActions perform(String token, MockHttpServletRequestBuilder request) throws Exception {
@@ -87,6 +92,7 @@ class EqubControllerTest {
     @ParameterizedTest
     @CsvSource({
             "GET, /api/equbs", "GET, /api/equbs/5", "POST, /api/equbs",
+            "GET, /api/equbs/mine", "GET, /api/equbs/5/rounds", "POST, /api/equbs/5/start",
             "POST, /api/equbs/5/open", "POST, /api/equbs/5/cancel", "POST, /api/equbs/5/join"})
     void noTokenReturns401(String method, String path) throws Exception {
         ResultActions result = mockMvc.perform(method.equals("GET") ? get(path) : post(path));
@@ -119,8 +125,8 @@ class EqubControllerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"open", "cancel"})
-    void userCannotOpenOrCancel(String action) throws Exception {
+    @ValueSource(strings = {"open", "cancel", "start"})
+    void userCannotOpenCancelOrStart(String action) throws Exception {
         expectProblem(perform(USER, post("/api/equbs/5/" + action)), 403);
         verifyNoInteractions(equbService);
     }
@@ -202,6 +208,17 @@ class EqubControllerTest {
     }
 
     @Test
+    void adminStarts() throws Exception {
+        when(equbService.start(5L)).thenReturn(new EqubResponse(5L, "Family", new BigDecimal("500.50"), 3, 30,
+                LocalDate.of(2027, 1, 10), EqubStatus.ACTIVE, 1L));
+
+        perform(ADMIN, post("/api/equbs/5/start"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.startDate").value("2027-01-10"));
+    }
+
+    @Test
     void joinUsesTheUserFromTheToken() throws Exception {
         when(equbService.join(5L, 7L, "abebe")).thenReturn(new MemberResponse(7L, "abebe"));
 
@@ -215,7 +232,8 @@ class EqubControllerTest {
         return Stream.of(
                 new WrongEqubStateException("join", EqubStatus.ACTIVE),
                 new EqubFullException(3),
-                new AlreadyMemberException());
+                new AlreadyMemberException(),
+                new NotEnoughMembersException(2, 1));
     }
 
     @ParameterizedTest
@@ -249,6 +267,34 @@ class EqubControllerTest {
                     .andExpect(jsonPath("$.equb.name").value("Family"))
                     .andExpect(jsonPath("$.members[0].username").value("abebe"));
         }
+    }
+
+    @Test
+    void anyLoggedInUserReadsTheRounds() throws Exception {
+        when(equbService.findRounds(5L)).thenReturn(List.of(new RoundResponse(1, new MemberResponse(7L, "abebe"),
+                RoundStatus.COLLECTING, LocalDate.of(2027, 2, 9), null)));
+
+        for (String token : List.of(ADMIN, USER)) {
+            perform(token, get("/api/equbs/5/rounds"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[0].roundNo").value(1))
+                    .andExpect(jsonPath("$[0].recipient.username").value("abebe"))
+                    .andExpect(jsonPath("$[0].status").value("COLLECTING"))
+                    .andExpect(jsonPath("$[0].dueDate").value("2027-02-09"));
+        }
+    }
+
+    // If /mine were read as an {id}, this would be 400, because "mine" is not a number.
+    @Test
+    void mineIsNotReadAsAnIdAndUsesTheUserFromTheToken() throws Exception {
+        when(equbService.findMyEqubs(7L)).thenReturn(List.of(
+                new MyEqubResponse(equbWith(EqubStatus.ACTIVE), 2, LocalDate.of(2027, 3, 11))));
+
+        perform(USER, get("/api/equbs/mine"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].equb.id").value(5))
+                .andExpect(jsonPath("$[0].payoutTurn").value(2))
+                .andExpect(jsonPath("$[0].payoutDueDate").value("2027-03-11"));
     }
 
     @Test
