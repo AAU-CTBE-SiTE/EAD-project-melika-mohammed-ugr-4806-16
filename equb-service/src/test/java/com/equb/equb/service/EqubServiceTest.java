@@ -1,0 +1,230 @@
+package com.equb.equb.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.equb.equb.config.EqubProperties;
+import com.equb.equb.dto.CreateEqubRequest;
+import com.equb.equb.dto.EqubDetailResponse;
+import com.equb.equb.dto.EqubResponse;
+import com.equb.equb.dto.MemberResponse;
+import com.equb.equb.dto.PageResponse;
+import com.equb.equb.entity.Equb;
+import com.equb.equb.entity.EqubStatus;
+import com.equb.equb.entity.Membership;
+import com.equb.equb.exception.AlreadyMemberException;
+import com.equb.equb.exception.EqubFullException;
+import com.equb.equb.exception.EqubNotFoundException;
+import com.equb.equb.exception.MemberLimitTooHighException;
+import com.equb.equb.exception.WrongEqubStateException;
+import com.equb.equb.repository.EqubRepository;
+import com.equb.equb.repository.MembershipRepository;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.test.util.ReflectionTestUtils;
+
+@ExtendWith(MockitoExtension.class)
+class EqubServiceTest {
+
+    private static final Long EQUB_ID = 5L;
+
+    // Page 1 is the second page, because pages start at 0.
+    private static final PageRequest SECOND_PAGE = PageRequest.of(1, 2, Sort.by("id"));
+
+    @Mock
+    private EqubRepository equbRepository;
+
+    @Mock
+    private MembershipRepository membershipRepository;
+
+    private final EqubProperties properties = new EqubProperties();
+
+    private EqubService equbService;
+
+    @BeforeEach
+    void setUp() {
+        properties.setMaxMembers(12);
+        equbService = new EqubService(equbRepository, membershipRepository, properties);
+    }
+
+    private static Equb equbWith(EqubStatus status) {
+        Equb equb = new Equb("Family", new BigDecimal("500.00"), 3, 30, 1L);
+        ReflectionTestUtils.setField(equb, "id", EQUB_ID);
+        equb.setStatus(status);
+        return equb;
+    }
+
+    private static CreateEqubRequest requestWithLimit(int memberLimit) {
+        return new CreateEqubRequest("Family", new BigDecimal("500.00"), memberLimit, 30);
+    }
+
+    @Test
+    void createSavesADraftWithTheAdminWhoCreatedIt() {
+        when(equbRepository.save(any(Equb.class))).thenAnswer(call -> call.getArgument(0));
+
+        EqubResponse response = equbService.create(requestWithLimit(12), 1L);
+
+        assertThat(response).isEqualTo(new EqubResponse(
+                null, "Family", new BigDecimal("500.00"), 12, 30, EqubStatus.DRAFT, 1L));
+    }
+
+    @Test
+    void createFailsWhenTheMemberLimitIsAboveTheSetting() {
+        assertThatThrownBy(() -> equbService.create(requestWithLimit(13), 1L))
+                .isInstanceOf(MemberLimitTooHighException.class)
+                .hasMessageContaining("12");
+        verify(equbRepository, never()).save(any());
+    }
+
+    @Test
+    void createUsesTheNewSettingAfterItChanges() {
+        when(equbRepository.save(any(Equb.class))).thenAnswer(call -> call.getArgument(0));
+        properties.setMaxMembers(20);
+
+        assertThat(equbService.create(requestWithLimit(20), 1L).memberLimit()).isEqualTo(20);
+    }
+
+    @Test
+    void openChangesADraftToOpen() {
+        Equb equb = equbWith(EqubStatus.DRAFT);
+        when(equbRepository.findById(EQUB_ID)).thenReturn(Optional.of(equb));
+
+        assertThat(equbService.open(EQUB_ID).status()).isEqualTo(EqubStatus.OPEN);
+        assertThat(equb.getStatus()).isEqualTo(EqubStatus.OPEN);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = EqubStatus.class, names = "DRAFT", mode = EnumSource.Mode.EXCLUDE)
+    void openFailsInEveryOtherState(EqubStatus status) {
+        Equb equb = equbWith(status);
+        when(equbRepository.findById(EQUB_ID)).thenReturn(Optional.of(equb));
+
+        assertThatThrownBy(() -> equbService.open(EQUB_ID))
+                .isInstanceOf(WrongEqubStateException.class)
+                .hasMessage("You cannot open this equb because it is " + status);
+        assertThat(equb.getStatus()).isEqualTo(status);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = EqubStatus.class, names = {"DRAFT", "OPEN"})
+    void cancelWorksFromDraftAndOpen(EqubStatus status) {
+        Equb equb = equbWith(status);
+        when(equbRepository.findById(EQUB_ID)).thenReturn(Optional.of(equb));
+
+        assertThat(equbService.cancel(EQUB_ID).status()).isEqualTo(EqubStatus.CANCELLED);
+        assertThat(equb.getStatus()).isEqualTo(EqubStatus.CANCELLED);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = EqubStatus.class, names = {"ACTIVE", "COMPLETED", "CANCELLED"})
+    void cancelFailsInEveryOtherState(EqubStatus status) {
+        Equb equb = equbWith(status);
+        when(equbRepository.findById(EQUB_ID)).thenReturn(Optional.of(equb));
+
+        assertThatThrownBy(() -> equbService.cancel(EQUB_ID)).isInstanceOf(WrongEqubStateException.class);
+        assertThat(equb.getStatus()).isEqualTo(status);
+    }
+
+    @Test
+    void joinSavesTheMemberWhenOnePlaceIsLeft() {
+        Equb equb = equbWith(EqubStatus.OPEN);
+        when(equbRepository.findByIdForUpdate(EQUB_ID)).thenReturn(Optional.of(equb));
+        when(membershipRepository.countByEqubId(EQUB_ID)).thenReturn(2L);
+        when(membershipRepository.save(any(Membership.class))).thenAnswer(call -> call.getArgument(0));
+
+        MemberResponse response = equbService.join(EQUB_ID, 7L, "abebe");
+
+        ArgumentCaptor<Membership> saved = ArgumentCaptor.forClass(Membership.class);
+        verify(membershipRepository).save(saved.capture());
+        assertThat(saved.getValue().getEqub()).isSameAs(equb);
+        assertThat(response).isEqualTo(new MemberResponse(7L, "abebe"));
+    }
+
+    @Test
+    void joinFailsWhenTheEqubIsFull() {
+        when(equbRepository.findByIdForUpdate(EQUB_ID)).thenReturn(Optional.of(equbWith(EqubStatus.OPEN)));
+        when(membershipRepository.countByEqubId(EQUB_ID)).thenReturn(3L);
+
+        assertThatThrownBy(() -> equbService.join(EQUB_ID, 7L, "abebe")).isInstanceOf(EqubFullException.class);
+        verify(membershipRepository, never()).save(any());
+    }
+
+    @Test
+    void joinFailsTheSecondTime() {
+        when(equbRepository.findByIdForUpdate(EQUB_ID)).thenReturn(Optional.of(equbWith(EqubStatus.OPEN)));
+        when(membershipRepository.existsByEqubIdAndUserId(EQUB_ID, 7L)).thenReturn(true);
+
+        assertThatThrownBy(() -> equbService.join(EQUB_ID, 7L, "abebe")).isInstanceOf(AlreadyMemberException.class);
+        verify(membershipRepository, never()).save(any());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = EqubStatus.class, names = "OPEN", mode = EnumSource.Mode.EXCLUDE)
+    void joinFailsWhenTheEqubIsNotOpen(EqubStatus status) {
+        when(equbRepository.findByIdForUpdate(EQUB_ID)).thenReturn(Optional.of(equbWith(status)));
+
+        assertThatThrownBy(() -> equbService.join(EQUB_ID, 7L, "abebe")).isInstanceOf(WrongEqubStateException.class);
+        verify(membershipRepository, never()).save(any());
+    }
+
+    @Test
+    void everyMethodFailsWhenTheEqubDoesNotExist() {
+        assertThatThrownBy(() -> equbService.findEqub(9L)).isInstanceOf(EqubNotFoundException.class);
+        assertThatThrownBy(() -> equbService.open(9L)).isInstanceOf(EqubNotFoundException.class);
+        assertThatThrownBy(() -> equbService.cancel(9L)).isInstanceOf(EqubNotFoundException.class);
+        assertThatThrownBy(() -> equbService.join(9L, 7L, "abebe")).isInstanceOf(EqubNotFoundException.class);
+    }
+
+    @Test
+    void findEqubReturnsTheEqubWithItsMembers() {
+        Equb equb = equbWith(EqubStatus.OPEN);
+        when(equbRepository.findById(EQUB_ID)).thenReturn(Optional.of(equb));
+        when(membershipRepository.findByEqubIdOrderById(EQUB_ID)).thenReturn(
+                List.of(new Membership(equb, 7L, "abebe"), new Membership(equb, 8L, "sara")));
+
+        EqubDetailResponse result = equbService.findEqub(EQUB_ID);
+
+        assertThat(result.equb()).isEqualTo(EqubResponse.from(equb));
+        assertThat(result.members()).containsExactly(
+                new MemberResponse(7L, "abebe"), new MemberResponse(8L, "sara"));
+    }
+
+    @Test
+    void withoutAStatusItReturnsOnePageOfAllEqubs() {
+        when(equbRepository.findAll(SECOND_PAGE)).thenReturn(
+                new PageImpl<>(List.of(equbWith(EqubStatus.DRAFT)), SECOND_PAGE, 3));
+
+        PageResponse<EqubResponse> result = equbService.findEqubs(null, 1, 2);
+
+        assertThat(result.content()).extracting(EqubResponse::id).containsExactly(EQUB_ID);
+        assertThat(result.page()).isEqualTo(1);
+        assertThat(result.totalElements()).isEqualTo(3);
+        assertThat(result.totalPages()).isEqualTo(2);
+    }
+
+    @Test
+    void withAStatusItReturnsOnlyThatStatus() {
+        when(equbRepository.findByStatus(EqubStatus.OPEN, SECOND_PAGE)).thenReturn(
+                new PageImpl<>(List.of(equbWith(EqubStatus.OPEN)), SECOND_PAGE, 3));
+
+        PageResponse<EqubResponse> result = equbService.findEqubs(EqubStatus.OPEN, 1, 2);
+
+        assertThat(result.content()).extracting(EqubResponse::status).containsExactly(EqubStatus.OPEN);
+    }
+}

@@ -1,0 +1,22 @@
+# Replaces the main application.yml during tests, so they need no Config Server or Eureka.
+spring:
+  application:
+    name: equb-service
+  cloud:
+    config:
+      enabled: false
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: update
+
+eureka:
+  client:
+    enabled: false
+
+app:
+  jwt:
+    secret: test-secret-that-is-longer-than-32-characters
+
+equb:
+  max-members: 12
