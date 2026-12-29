@@ -23,6 +23,7 @@
         <module>eureka-server</module>
         <module>api-gateway</module>
         <module>auth-user-service</module>
+        <module>equb-service</module>
     </modules>
 
     <properties>
