@@ -10,6 +10,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 @Entity
 @Table(name = "equbs")
@@ -31,6 +32,9 @@ public class Equb {
 
     @Column(nullable = false)
     private int roundDays;
+
+    // Empty until the ADMIN starts the equb.
+    private LocalDate startDate;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -76,6 +80,19 @@ public class Equb {
 
     public int getRoundDays() {
         return roundDays;
+    }
+
+    public LocalDate getStartDate() {
+        return startDate;
+    }
+
+    public void setStartDate(LocalDate startDate) {
+        this.startDate = startDate;
+    }
+
+    // Round 1 ends roundDays after the start, round 2 ends 2 x roundDays after it, and so on.
+    public LocalDate dueDateOf(int roundNo) {
+        return startDate.plusDays((long) roundNo * roundDays);
     }
 
     public EqubStatus getStatus() {

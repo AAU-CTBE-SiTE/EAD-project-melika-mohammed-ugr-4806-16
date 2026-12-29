@@ -5,17 +5,25 @@ import com.equb.equb.dto.CreateEqubRequest;
 import com.equb.equb.dto.EqubDetailResponse;
 import com.equb.equb.dto.EqubResponse;
 import com.equb.equb.dto.MemberResponse;
+import com.equb.equb.dto.MyEqubResponse;
 import com.equb.equb.dto.PageResponse;
+import com.equb.equb.dto.RoundResponse;
 import com.equb.equb.entity.Equb;
 import com.equb.equb.entity.EqubStatus;
 import com.equb.equb.entity.Membership;
+import com.equb.equb.entity.Round;
 import com.equb.equb.exception.AlreadyMemberException;
 import com.equb.equb.exception.EqubFullException;
 import com.equb.equb.exception.EqubNotFoundException;
 import com.equb.equb.exception.MemberLimitTooHighException;
+import com.equb.equb.exception.NotEnoughMembersException;
 import com.equb.equb.exception.WrongEqubStateException;
 import com.equb.equb.repository.EqubRepository;
 import com.equb.equb.repository.MembershipRepository;
+import com.equb.equb.repository.RoundRepository;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -27,15 +35,23 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class EqubService {
 
+    private static final int MIN_MEMBERS_TO_START = 2;
+
     private final EqubRepository equbRepository;
     private final MembershipRepository membershipRepository;
+    private final RoundRepository roundRepository;
     private final EqubProperties properties;
+    private final MemberShuffler memberShuffler;
+    private final Clock clock;
 
     public EqubService(EqubRepository equbRepository, MembershipRepository membershipRepository,
-            EqubProperties properties) {
+            RoundRepository roundRepository, EqubProperties properties, MemberShuffler memberShuffler, Clock clock) {
         this.equbRepository = equbRepository;
         this.membershipRepository = membershipRepository;
+        this.roundRepository = roundRepository;
         this.properties = properties;
+        this.memberShuffler = memberShuffler;
+        this.clock = clock;
     }
 
     @Transactional
@@ -74,7 +90,7 @@ public class EqubService {
     @Transactional
     public MemberResponse join(Long id, Long userId, String username) {
         // The lock comes before the count. A second join waits here, and then counts the first one too.
-        Equb equb = equbRepository.findByIdForUpdate(id).orElseThrow(() -> new EqubNotFoundException(id));
+        Equb equb = findAndLockOrThrow(id);
         if (equb.getStatus() != EqubStatus.OPEN) {
             throw new WrongEqubStateException("join", equb.getStatus());
         }
@@ -85,6 +101,49 @@ public class EqubService {
             throw new EqubFullException(equb.getMemberLimit());
         }
         return MemberResponse.from(membershipRepository.save(new Membership(equb, userId, username)));
+    }
+
+    @Transactional
+    public EqubResponse start(Long id) {
+        // The same lock as in join, so nobody can join while the turns are given out.
+        Equb equb = findAndLockOrThrow(id);
+        if (equb.getStatus() != EqubStatus.OPEN) {
+            throw new WrongEqubStateException("start", equb.getStatus());
+        }
+        List<Membership> members = new ArrayList<>(membershipRepository.findByEqubIdOrderById(id));
+        if (members.size() < MIN_MEMBERS_TO_START) {
+            throw new NotEnoughMembersException(MIN_MEMBERS_TO_START, members.size());
+        }
+
+        memberShuffler.shuffle(members);
+        for (int i = 0; i < members.size(); i++) {
+            members.get(i).setPayoutOrder(i + 1);
+        }
+        equb.setStartDate(LocalDate.now(clock));
+        equb.setStatus(EqubStatus.ACTIVE);
+        // The first member of the shuffled list has turn 1.
+        roundRepository.save(new Round(equb, 1, members.get(0), equb.dueDateOf(1)));
+        return EqubResponse.from(equb);
+    }
+
+    // The list is empty until the equb starts.
+    public List<RoundResponse> findRounds(Long id) {
+        if (!equbRepository.existsById(id)) {
+            throw new EqubNotFoundException(id);
+        }
+        return roundRepository.findByEqubIdWithRecipient(id).stream().map(RoundResponse::from).toList();
+    }
+
+    public List<MyEqubResponse> findMyEqubs(Long userId) {
+        return membershipRepository.findByUserIdWithEqub(userId).stream().map(EqubService::toMyEqub).toList();
+    }
+
+    private static MyEqubResponse toMyEqub(Membership membership) {
+        Equb equb = membership.getEqub();
+        Integer turn = membership.getPayoutOrder();
+        // Turn 3 is paid in round 3, so the turn is also the round number.
+        LocalDate dueDate = turn == null ? null : equb.dueDateOf(turn);
+        return new MyEqubResponse(EqubResponse.from(equb), turn, dueDate);
     }
 
     public EqubDetailResponse findEqub(Long id) {
@@ -107,5 +166,9 @@ public class EqubService {
 
     private Equb findOrThrow(Long id) {
         return equbRepository.findById(id).orElseThrow(() -> new EqubNotFoundException(id));
+    }
+
+    private Equb findAndLockOrThrow(Long id) {
+        return equbRepository.findByIdForUpdate(id).orElseThrow(() -> new EqubNotFoundException(id));
     }
 }

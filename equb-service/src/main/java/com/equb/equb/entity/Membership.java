@@ -11,9 +11,12 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
-// One user in one equb. The database also refuses the same user twice in the same equb.
+// One user in one equb. The database also refuses the same user or the same turn twice in one equb.
 @Entity
-@Table(name = "memberships", uniqueConstraints = @UniqueConstraint(columnNames = {"equb_id", "user_id"}))
+@Table(name = "memberships", uniqueConstraints = {
+        @UniqueConstraint(columnNames = {"equb_id", "user_id"}),
+        @UniqueConstraint(columnNames = {"equb_id", "payout_order"})
+})
 public class Membership {
 
     @Id
@@ -31,6 +34,10 @@ public class Membership {
 
     @Column(nullable = false, length = 50)
     private String username;
+
+    // The round in which this member receives the pot. Empty until the equb starts.
+    @Column(name = "payout_order")
+    private Integer payoutOrder;
 
     // JPA needs an empty constructor to build objects from table rows.
     protected Membership() {
@@ -56,5 +63,13 @@ public class Membership {
 
     public String getUsername() {
         return username;
+    }
+
+    public Integer getPayoutOrder() {
+        return payoutOrder;
+    }
+
+    public void setPayoutOrder(Integer payoutOrder) {
+        this.payoutOrder = payoutOrder;
     }
 }

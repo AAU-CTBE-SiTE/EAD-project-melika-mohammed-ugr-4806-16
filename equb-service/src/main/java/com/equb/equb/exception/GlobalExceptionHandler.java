@@ -43,7 +43,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
     }
 
-    @ExceptionHandler({WrongEqubStateException.class, EqubFullException.class, AlreadyMemberException.class})
+    @ExceptionHandler({WrongEqubStateException.class, EqubFullException.class, AlreadyMemberException.class,
+            NotEnoughMembersException.class})
     public ProblemDetail handleConflict(RuntimeException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
     }
