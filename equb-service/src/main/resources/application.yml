@@ -1,0 +1,8 @@
+spring:
+  application:
+    name: equb-service
+  profiles:
+    # Used on a laptop. The SPRING_PROFILES_ACTIVE variable replaces it.
+    active: dev
+  config:
+    import: configserver:${CONFIG_SERVER_URL:http://localhost:8888}

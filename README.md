@@ -30,6 +30,17 @@ when every member has received it once.
 - payment-service
 - ai-service
 
+## Design choices
+
+- **Any ADMIN can manage any equb.** In this version an ADMIN can open, start
+  or cancel every equb, not only their own. This keeps the rules simple.
+- **`created_by` records who made it.** It holds the user id of the ADMIN who
+  created the equb. It is only information and does not limit who can manage it.
+- **The payout order is shuffled only once,** when the ADMIN starts the equb,
+  and then saved. Every member then knows their turn from the start. A second
+  shuffle could move a member who was already paid, or let someone repeat it
+  until they like the result.
+
 ## Status
 
 In development.

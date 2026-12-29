@@ -1,0 +1,14 @@
+package com.equb.equb.repository;
+
+import com.equb.equb.entity.Round;
+import java.util.List;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+public interface RoundRepository extends JpaRepository<Round, Long> {
+
+    // "join fetch" also reads each recipient in the same query.
+    @Query("select r from Round r join fetch r.recipient where r.equb.id = :equbId order by r.roundNo")
+    List<Round> findByEqubIdWithRecipient(@Param("equbId") Long equbId);
+}
