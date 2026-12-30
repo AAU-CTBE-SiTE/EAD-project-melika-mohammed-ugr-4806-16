@@ -96,10 +96,10 @@ class PaymentIntegrationTest extends PaymentIntegrationTestBase {
 
         String path = "/internal/payments/summary?equbId=5&round=";
         assertThat(get(ADMIN, path + 1, PaymentSummaryResponse.class).getBody())
-                .isEqualTo(new PaymentSummaryResponse(1, List.of(2L)));
+                .isEqualTo(new PaymentSummaryResponse(1, List.of(2L), null));
         assertThat(get(SARA, path + 1, PaymentSummaryResponse.class).getBody())
-                .isEqualTo(new PaymentSummaryResponse(1, null));
+                .isEqualTo(new PaymentSummaryResponse(1, null, PaymentStatus.SUBMITTED));
         assertThat(get(ADMIN, path + 2, PaymentSummaryResponse.class).getBody())
-                .isEqualTo(new PaymentSummaryResponse(0, List.of()));
+                .isEqualTo(new PaymentSummaryResponse(0, List.of(), null));
     }
 }

@@ -262,16 +262,19 @@ class PaymentControllerTest {
 
     @Test
     void onlyTheAdminSeesTheUserIdsInTheSummary() throws Exception {
-        when(paymentService.summary(5L, 3, true)).thenReturn(new PaymentSummaryResponse(1, List.of(7L)));
-        when(paymentService.summary(5L, 3, false)).thenReturn(new PaymentSummaryResponse(1, null));
+        when(paymentService.summaryForAdmin(5L, 3)).thenReturn(new PaymentSummaryResponse(1, List.of(7L), null));
+        when(paymentService.summaryForUser(5L, 3, 7L)).thenReturn(
+                new PaymentSummaryResponse(1, null, PaymentStatus.CONFIRMED));
 
         perform(ADMIN, get(SUMMARY))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.confirmedCount").value(1))
-                .andExpect(jsonPath("$.confirmedUserIds[0]").value(7));
+                .andExpect(jsonPath("$.confirmedUserIds[0]").value(7))
+                .andExpect(jsonPath("$.ownStatus").doesNotExist());
         perform(USER, get(SUMMARY))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.confirmedCount").value(1))
-                .andExpect(jsonPath("$.confirmedUserIds").doesNotExist());
+                .andExpect(jsonPath("$.confirmedUserIds").doesNotExist())
+                .andExpect(jsonPath("$.ownStatus").value("CONFIRMED"));
     }
 }

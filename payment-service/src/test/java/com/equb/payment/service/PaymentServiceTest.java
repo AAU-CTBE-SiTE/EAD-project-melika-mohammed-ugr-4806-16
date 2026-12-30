@@ -213,10 +213,15 @@ class PaymentServiceTest {
     // --- Summary ---
 
     @Test
-    void theSummaryHasTheUserIdsOnlyWhenAsked() {
-        when(paymentRepository.findUserIds(5L, 3, PaymentStatus.CONFIRMED)).thenReturn(List.of(7L, 8L));
+    void theAdminGetsTheUserIdsAndAUserOnlyTheirOwnStatus() {
+        when(paymentRepository.findUserIds(5L, 3, PaymentStatus.CONFIRMED)).thenReturn(List.of(8L, 9L));
+        when(paymentRepository.findByEqubIdAndRoundNoAndUserId(5L, 3, 7L))
+                .thenReturn(Optional.of(paymentWith(PaymentStatus.REJECTED)));
 
-        assertThat(paymentService.summary(5L, 3, true)).isEqualTo(new PaymentSummaryResponse(2, List.of(7L, 8L)));
-        assertThat(paymentService.summary(5L, 3, false)).isEqualTo(new PaymentSummaryResponse(2, null));
+        assertThat(paymentService.summaryForAdmin(5L, 3))
+                .isEqualTo(new PaymentSummaryResponse(2, List.of(8L, 9L), null));
+        assertThat(paymentService.summaryForUser(5L, 3, 7L))
+                .isEqualTo(new PaymentSummaryResponse(2, null, PaymentStatus.REJECTED));
+        assertThat(paymentService.summaryForUser(5L, 3, 6L)).isEqualTo(new PaymentSummaryResponse(2, null, null));
     }
 }

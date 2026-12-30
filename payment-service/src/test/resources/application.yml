@@ -5,7 +5,7 @@ spring:
   cloud:
     config:
       enabled: false
-    # The same Feign and circuit breaker settings as in the config repository and the main application.yml.
+    # The same Feign and circuit breaker settings as in the config repository.
     openfeign:
       circuitbreaker:
         enabled: true
@@ -18,6 +18,8 @@ spring:
     circuitbreaker:
       resilience4j:
         disable-time-limiter: true
+        # On another thread each error is wrapped in an ExecutionException. "ignore-exceptions" would then not
+        # see a 404, and ten of them would open the circuit breaker.
         disable-thread-pool: true
   jpa:
     open-in-view: false
