@@ -104,8 +104,17 @@ public class PaymentService {
                 .map(PaymentResponse::from));
     }
 
-    public PaymentSummaryResponse summary(Long equbId, int roundNo, boolean withUserIds) {
+    public PaymentSummaryResponse summaryForAdmin(Long equbId, int roundNo) {
         List<Long> userIds = paymentRepository.findUserIds(equbId, roundNo, PaymentStatus.CONFIRMED);
-        return new PaymentSummaryResponse(userIds.size(), withUserIds ? userIds : null);
+        return new PaymentSummaryResponse(userIds.size(), userIds, null);
+    }
+
+    // A USER may know how many members paid, but not who.
+    public PaymentSummaryResponse summaryForUser(Long equbId, int roundNo, Long userId) {
+        int confirmedCount = paymentRepository.findUserIds(equbId, roundNo, PaymentStatus.CONFIRMED).size();
+        PaymentStatus ownStatus = paymentRepository.findByEqubIdAndRoundNoAndUserId(equbId, roundNo, userId)
+                .map(Payment::getStatus)
+                .orElse(null);
+        return new PaymentSummaryResponse(confirmedCount, null, ownStatus);
     }
 }

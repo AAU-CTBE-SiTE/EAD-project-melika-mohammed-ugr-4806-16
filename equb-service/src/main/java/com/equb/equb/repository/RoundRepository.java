@@ -13,6 +13,8 @@ public interface RoundRepository extends JpaRepository<Round, Long> {
     @Query("select r from Round r join fetch r.recipient where r.equb.id = :equbId order by r.roundNo")
     List<Round> findByEqubIdWithRecipient(@Param("equbId") Long equbId);
 
+    Optional<Round> findByEqubIdAndRoundNo(Long equbId, int roundNo);
+
     // The newest round is the current one, because a new round starts only after the last one is paid out.
     Optional<Round> findFirstByEqubIdOrderByRoundNoDesc(Long equbId);
 }

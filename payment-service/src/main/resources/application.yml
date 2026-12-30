@@ -6,9 +6,3 @@ spring:
     active: dev
   config:
     import: configserver:${CONFIG_SERVER_URL:http://localhost:8888}
-  cloud:
-    circuitbreaker:
-      resilience4j:
-        # Calls equb-service on the thread of the request. On another thread each error is wrapped in an
-        # ExecutionException, so "ignore-exceptions" would not see a 404, and ten of them would open the breaker.
-        disable-thread-pool: true

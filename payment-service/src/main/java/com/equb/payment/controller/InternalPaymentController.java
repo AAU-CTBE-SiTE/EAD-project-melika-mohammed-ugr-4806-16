@@ -20,10 +20,12 @@ public class InternalPaymentController {
         this.paymentService = paymentService;
     }
 
-    // Everyone gets the count, but only an ADMIN also gets the user ids.
+    // Everyone gets the count. An ADMIN also gets the user ids, and a USER their own status.
     @GetMapping("/summary")
     public PaymentSummaryResponse summary(@RequestParam Long equbId, @RequestParam int round,
             @AuthenticationPrincipal Jwt jwt) {
-        return paymentService.summary(equbId, round, PaymentController.isAdmin(jwt));
+        return PaymentController.isAdmin(jwt)
+                ? paymentService.summaryForAdmin(equbId, round)
+                : paymentService.summaryForUser(equbId, round, Long.valueOf(jwt.getSubject()));
     }
 }

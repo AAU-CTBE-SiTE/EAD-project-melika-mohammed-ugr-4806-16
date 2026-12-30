@@ -90,4 +90,10 @@ public class Round {
     public Instant getPaidOutAt() {
         return paidOutAt;
     }
+
+    // The status and the time always change together.
+    public void payOut(Instant paidOutAt) {
+        this.status = RoundStatus.PAID_OUT;
+        this.paidOutAt = paidOutAt;
+    }
 }

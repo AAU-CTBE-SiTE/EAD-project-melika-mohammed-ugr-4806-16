@@ -44,7 +44,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     @ExceptionHandler({WrongEqubStateException.class, EqubFullException.class, AlreadyMemberException.class,
-            NotEnoughMembersException.class})
+            NotEnoughMembersException.class, NoCurrentRoundException.class, PaymentsMissingException.class,
+            RoundAlreadyPaidOutException.class})
     public ProblemDetail handleConflict(RuntimeException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
     }
@@ -54,6 +55,16 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public ProblemDetail handleChangedAtTheSameMoment(OptimisticLockingFailureException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
                 "Someone else changed this equb at the same moment. Load it again");
+    }
+
+    @ExceptionHandler(NotAMemberException.class)
+    public ProblemDetail handleNotAMember(NotAMemberException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, ex.getMessage());
+    }
+
+    @ExceptionHandler(PaymentServiceUnavailableException.class)
+    public ProblemDetail handlePaymentServiceUnavailable(PaymentServiceUnavailableException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
     }
 
     // No token, or a token that is wrong or expired.
