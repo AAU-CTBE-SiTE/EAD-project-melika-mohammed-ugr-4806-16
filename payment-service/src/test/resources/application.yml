@@ -1,0 +1,41 @@
+# Replaces the main application.yml during tests, so they need no Config Server or Eureka.
+spring:
+  application:
+    name: payment-service
+  cloud:
+    config:
+      enabled: false
+    # The same Feign and circuit breaker settings as in the config repository and the main application.yml.
+    openfeign:
+      circuitbreaker:
+        enabled: true
+      client:
+        config:
+          default:
+            connect-timeout: 2000
+            # Shorter than the real 5000, so the test of a slow answer is quick.
+            read-timeout: 1000
+    circuitbreaker:
+      resilience4j:
+        disable-time-limiter: true
+        disable-thread-pool: true
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: update
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-size: 10
+        wait-duration-in-open-state: 10s
+        ignore-exceptions: feign.FeignException$FeignClientException
+
+eureka:
+  client:
+    enabled: false
+
+app:
+  jwt:
+    secret: test-secret-that-is-longer-than-32-characters
