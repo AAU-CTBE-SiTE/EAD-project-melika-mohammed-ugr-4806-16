@@ -1,0 +1,29 @@
+package com.equb.payment.controller;
+
+import com.equb.payment.dto.PaymentSummaryResponse;
+import com.equb.payment.service.PaymentService;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+// Only other services call these paths. The Gateway has no route for /internal, but a token is still needed.
+@RestController
+@RequestMapping("/internal/payments")
+public class InternalPaymentController {
+
+    private final PaymentService paymentService;
+
+    public InternalPaymentController(PaymentService paymentService) {
+        this.paymentService = paymentService;
+    }
+
+    // Everyone gets the count, but only an ADMIN also gets the user ids.
+    @GetMapping("/summary")
+    public PaymentSummaryResponse summary(@RequestParam Long equbId, @RequestParam int round,
+            @AuthenticationPrincipal Jwt jwt) {
+        return paymentService.summary(equbId, round, PaymentController.isAdmin(jwt));
+    }
+}

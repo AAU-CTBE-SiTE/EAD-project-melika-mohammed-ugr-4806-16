@@ -24,6 +24,7 @@
         <module>api-gateway</module>
         <module>auth-user-service</module>
         <module>equb-service</module>
+        <module>payment-service</module>
     </modules>
 
     <properties>
