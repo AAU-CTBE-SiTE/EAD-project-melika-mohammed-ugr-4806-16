@@ -4,5 +4,18 @@ spring:
   profiles:
     # Used on a laptop. The SPRING_PROFILES_ACTIVE variable replaces it.
     active: dev
+  datasource:
+    hikari:
+      data-source-properties:
+        # Without this, PostgreSQL puts the values of the row in its error messages, and those go into the traces.
+        logServerErrorDetail: false
   config:
     import: configserver:${CONFIG_SERVER_URL:http://localhost:8888}
+
+# What the traces show about the database.
+jdbc:
+  # The default list also has "keys", which would add the ids of new rows.
+  includes: connection,query
+  datasource-proxy:
+    # The traces show the SQL with "?" and never the real values.
+    include-parameter-values: false

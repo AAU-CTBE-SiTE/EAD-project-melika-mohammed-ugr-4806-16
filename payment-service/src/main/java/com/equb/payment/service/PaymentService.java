@@ -17,6 +17,8 @@ import com.equb.payment.exception.WrongPaymentStateException;
 import com.equb.payment.repository.PaymentRepository;
 import java.time.Clock;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -26,6 +28,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class PaymentService {
+
+    private static final Logger log = LoggerFactory.getLogger(PaymentService.class);
 
     private final PaymentRepository paymentRepository;
     private final EqubClient equbClient;
@@ -106,6 +110,7 @@ public class PaymentService {
 
     public PaymentSummaryResponse summaryForAdmin(Long equbId, int roundNo) {
         List<Long> userIds = paymentRepository.findUserIds(equbId, roundNo, PaymentStatus.CONFIRMED);
+        log.info("Round {} of equb {} has {} confirmed payments", roundNo, equbId, userIds.size());
         return new PaymentSummaryResponse(userIds.size(), userIds, null);
     }
 
