@@ -23,12 +23,23 @@ when every member has received it once.
 - Before a payout, equb-service asks payment-service whether every member's
   payment is confirmed.
 
-## Planned services
+## Services
 
-- auth-user-service
-- equb-service
-- payment-service
+Running now:
+
+| Service | What it does | Database |
+|---|---|---|
+| config-server | Gives the other services their settings from the config repository | none |
+| eureka-server | Keeps the list of running services, so they can find each other | none |
+| api-gateway | The only way in from outside, on port 8080 | none |
+| auth-user-service | Registers users, logs them in and signs their tokens | auth_db |
+| equb-service | Manages equbs, members, rounds and payouts | equb_db |
+| payment-service | Records payments, which an ADMIN confirms or rejects | payment_db |
+
+Planned:
+
 - ai-service
+- the frontend
 
 ## Design choices
 

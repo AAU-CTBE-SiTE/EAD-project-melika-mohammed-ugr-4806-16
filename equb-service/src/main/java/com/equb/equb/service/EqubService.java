@@ -2,6 +2,7 @@ package com.equb.equb.service;
 
 import com.equb.equb.config.EqubProperties;
 import com.equb.equb.dto.CreateEqubRequest;
+import com.equb.equb.dto.CurrentRoundResponse;
 import com.equb.equb.dto.EqubDetailResponse;
 import com.equb.equb.dto.EqubResponse;
 import com.equb.equb.dto.MemberResponse;
@@ -132,6 +133,17 @@ public class EqubService {
             throw new EqubNotFoundException(id);
         }
         return roundRepository.findByEqubIdWithRecipient(id).stream().map(RoundResponse::from).toList();
+    }
+
+    public CurrentRoundResponse findCurrentRound(Long id, Long userId) {
+        Equb equb = findOrThrow(id);
+        Round round = roundRepository.findFirstByEqubIdOrderByRoundNoDesc(id).orElse(null);
+        return new CurrentRoundResponse(
+                equb.getStatus(),
+                round == null ? null : round.getRoundNo(),
+                round == null ? null : round.getStatus(),
+                equb.getContributionAmount(),
+                membershipRepository.existsByEqubIdAndUserId(id, userId));
     }
 
     public List<MyEqubResponse> findMyEqubs(Long userId) {

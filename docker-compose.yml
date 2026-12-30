@@ -130,7 +130,7 @@ services:
       POSTGRES_DB: equb_db
       POSTGRES_USER: ${DB_USER:?Copy .env.example to .env first}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?Copy .env.example to .env first}
-    # Its own volume, so the two databases share nothing.
+    # Its own volume, so the databases share nothing.
     volumes:
       - equb-db-data:/var/lib/postgresql/data
     mem_limit: 256m
@@ -155,6 +155,8 @@ services:
       # The same secret as in auth-user-service, so this service can check its tokens.
       JWT_SECRET: ${JWT_SECRET:?Copy .env.example to .env first}
     mem_limit: 512m
+    # payment-service is not in this list. The two services call each other, so if each waited for the other,
+    # neither could start. Until both run, a call between them gives 503.
     depends_on:
       equb-db:
         condition: service_healthy
@@ -170,6 +172,54 @@ services:
       start_period: 90s
       start_interval: 3s
 
+  payment-db:
+    image: postgres:16.16-alpine
+    environment:
+      POSTGRES_DB: payment_db
+      POSTGRES_USER: ${DB_USER:?Copy .env.example to .env first}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Copy .env.example to .env first}
+    # Its own volume, so the databases share nothing.
+    volumes:
+      - payment-db-data:/var/lib/postgresql/data
+    mem_limit: 256m
+    healthcheck:
+      # The same check as in auth-db. The comments there explain it.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+      start_interval: 3s
+
+  payment-service:
+    build:
+      context: .
+      dockerfile: payment-service/Dockerfile
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      CONFIG_SERVER_URL: http://config-server:8888
+      DB_USER: ${DB_USER:?Copy .env.example to .env first}
+      DB_PASSWORD: ${DB_PASSWORD:?Copy .env.example to .env first}
+      # The same secret as in auth-user-service, so this service can check its tokens.
+      JWT_SECRET: ${JWT_SECRET:?Copy .env.example to .env first}
+    mem_limit: 512m
+    # equb-service is not in this list. The comment there explains why.
+    depends_on:
+      payment-db:
+        condition: service_healthy
+      config-server:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8083/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
+      start_interval: 3s
+
 volumes:
   auth-db-data:
   equb-db-data:
+  payment-db-data:

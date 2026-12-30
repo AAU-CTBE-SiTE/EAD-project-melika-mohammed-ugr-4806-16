@@ -1,5 +1,5 @@
 # Extra file for running a service from IntelliJ. It only opens the database ports.
-#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d auth-db equb-db
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d auth-db equb-db payment-db
 services:
   auth-db:
     ports:
@@ -9,3 +9,6 @@ services:
   equb-db:
     ports:
       - "127.0.0.1:5434:5432"
+  payment-db:
+    ports:
+      - "127.0.0.1:5435:5432"

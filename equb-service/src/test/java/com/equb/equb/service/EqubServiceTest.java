@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import com.equb.equb.config.EqubProperties;
 import com.equb.equb.dto.CreateEqubRequest;
+import com.equb.equb.dto.CurrentRoundResponse;
 import com.equb.equb.dto.EqubDetailResponse;
 import com.equb.equb.dto.EqubResponse;
 import com.equb.equb.dto.MemberResponse;
@@ -278,6 +279,27 @@ class EqubServiceTest {
     }
 
     @Test
+    void currentRoundIsTheNewestRoundAndSaysIfTheCallerIsAMember() {
+        Equb equb = equbWith(EqubStatus.ACTIVE);
+        when(equbRepository.findById(EQUB_ID)).thenReturn(Optional.of(equb));
+        when(roundRepository.findFirstByEqubIdOrderByRoundNoDesc(EQUB_ID)).thenReturn(Optional.of(
+                new Round(equb, 2, new Membership(equb, 7L, "abebe"), LocalDate.of(2027, 3, 11))));
+        when(membershipRepository.existsByEqubIdAndUserId(EQUB_ID, 7L)).thenReturn(true);
+
+        assertThat(equbService.findCurrentRound(EQUB_ID, 7L)).isEqualTo(new CurrentRoundResponse(
+                EqubStatus.ACTIVE, 2, RoundStatus.COLLECTING, new BigDecimal("500.00"), true));
+        assertThat(equbService.findCurrentRound(EQUB_ID, 8L).member()).isFalse();
+    }
+
+    @Test
+    void currentRoundIsEmptyBeforeTheStart() {
+        when(equbRepository.findById(EQUB_ID)).thenReturn(Optional.of(equbWith(EqubStatus.OPEN)));
+
+        assertThat(equbService.findCurrentRound(EQUB_ID, 7L)).isEqualTo(new CurrentRoundResponse(
+                EqubStatus.OPEN, null, null, new BigDecimal("500.00"), false));
+    }
+
+    @Test
     void myEqubsShowMyTurnAndItsDueDate() {
         Equb started = equbWith(EqubStatus.ACTIVE);
         started.setStartDate(TODAY);
@@ -301,6 +323,7 @@ class EqubServiceTest {
         assertThatThrownBy(() -> equbService.join(9L, 7L, "abebe")).isInstanceOf(EqubNotFoundException.class);
         assertThatThrownBy(() -> equbService.start(9L)).isInstanceOf(EqubNotFoundException.class);
         assertThatThrownBy(() -> equbService.findRounds(9L)).isInstanceOf(EqubNotFoundException.class);
+        assertThatThrownBy(() -> equbService.findCurrentRound(9L, 7L)).isInstanceOf(EqubNotFoundException.class);
     }
 
     @Test

@@ -3,6 +3,7 @@ package com.equb.equb;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.equb.equb.dto.CreateEqubRequest;
+import com.equb.equb.dto.CurrentRoundResponse;
 import com.equb.equb.dto.EqubResponse;
 import com.equb.equb.dto.MemberResponse;
 import com.equb.equb.dto.MyEqubResponse;
@@ -90,6 +91,12 @@ class StartEqubIntegrationTest {
         assertTurn(ABEBE, 3, LocalDate.of(2027, 4, 10));
         assertThat(get(ABEBE, path + "/rounds", RoundResponse[].class)).containsExactly(new RoundResponse(
                 1, new MemberResponse(4L, "dawit"), RoundStatus.COLLECTING, LocalDate.of(2027, 2, 9), null));
+
+        // The answer for payment-service. The ADMIN is not a member of this equb.
+        String currentRound = "/internal/equbs/" + id + "/current-round";
+        assertThat(get(ABEBE, currentRound, CurrentRoundResponse.class)).isEqualTo(new CurrentRoundResponse(
+                EqubStatus.ACTIVE, 1, RoundStatus.COLLECTING, new BigDecimal("500.00"), true));
+        assertThat(get(ADMIN, currentRound, CurrentRoundResponse.class).member()).isFalse();
 
         // A second click changes nothing.
         assertThat(post(ADMIN, path + "/start", "", String.class).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);

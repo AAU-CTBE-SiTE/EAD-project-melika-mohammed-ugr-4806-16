@@ -5,10 +5,33 @@ spring:
   cloud:
     config:
       enabled: false
+    # The same Feign and circuit breaker settings as in the config repository.
+    openfeign:
+      circuitbreaker:
+        enabled: true
+      client:
+        config:
+          default:
+            connect-timeout: 2000
+            read-timeout: 5000
+    circuitbreaker:
+      resilience4j:
+        disable-time-limiter: true
+        # On another thread each error is wrapped in an ExecutionException. "ignore-exceptions" would then not
+        # see a 404, and ten of them would open the circuit breaker.
+        disable-thread-pool: true
   jpa:
     open-in-view: false
     hibernate:
       ddl-auto: update
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-size: 10
+        wait-duration-in-open-state: 10s
+        ignore-exceptions: feign.FeignException$FeignClientException
 
 eureka:
   client:
