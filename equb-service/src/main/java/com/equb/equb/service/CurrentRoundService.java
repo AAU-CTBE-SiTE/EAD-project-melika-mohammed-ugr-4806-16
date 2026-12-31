@@ -18,12 +18,16 @@ import com.equb.equb.repository.EqubRepository;
 import com.equb.equb.repository.MembershipRepository;
 import com.equb.equb.repository.RoundRepository;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 // Everything here asks payment-service, so no method is @Transactional. No lock and no database connection
 // is held while the other service answers.
 @Service
 public class CurrentRoundService {
+
+    private static final Logger log = LoggerFactory.getLogger(CurrentRoundService.class);
 
     // The word for a member without a payment. The other words come from payment-service.
     private static final String NOT_SUBMITTED = "NOT_SUBMITTED";
@@ -56,7 +60,9 @@ public class CurrentRoundService {
         }
         // This check stays true: a confirmed payment cannot change, and nobody can join an ACTIVE equb.
         // Only the round can change before the lock, so PayoutTransaction checks it again.
-        return payoutTransaction.payOut(equbId, roundNo);
+        RoundResponse paidOut = payoutTransaction.payOut(equbId, roundNo);
+        log.info("Paid out round {} of equb {}", roundNo, equbId);
+        return paidOut;
     }
 
     public CurrentRoundStatusResponse statusForAdmin(Long equbId) {

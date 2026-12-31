@@ -20,3 +20,10 @@ app:
     expiration-minutes: 60
   demo:
     password: test-demo-password
+
+# Tests never send traces anywhere.
+management:
+  otlp:
+    tracing:
+      export:
+        enabled: false

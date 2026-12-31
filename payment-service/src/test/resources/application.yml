@@ -41,3 +41,10 @@ eureka:
 app:
   jwt:
     secret: test-secret-that-is-longer-than-32-characters
+
+# Tests never send traces anywhere.
+management:
+  otlp:
+    tracing:
+      export:
+        enabled: false

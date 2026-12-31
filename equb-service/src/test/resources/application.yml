@@ -43,3 +43,10 @@ app:
 
 equb:
   max-members: 12
+
+# Tests never send traces anywhere.
+management:
+  otlp:
+    tracing:
+      export:
+        enabled: false
