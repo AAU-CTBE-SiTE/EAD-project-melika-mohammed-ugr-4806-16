@@ -65,12 +65,14 @@ export type Equb = {
   status: EqubStatus
 }
 type Member = { userId: number; username: string }
-type Round = { roundNo: number; status: 'COLLECTING' | 'PAID_OUT'; dueDate: string }
+type Round = { roundNo: number; recipient: Member; status: 'COLLECTING' | 'PAID_OUT'; dueDate: string }
 type MyEqub = { equb: Equb; payoutTurn: number | null; payoutDueDate: string | null }
 type Page<T> = { content: T[]; page: number; totalElements: number; totalPages: number }
 
-// One equb with the two numbers that its card needs.
-export type EqubSummary = { equb: Equb; memberCount: number; paidRounds: number }
+export type Payment = { id: number; equbId: number; roundNo: number; username: string; amount: number }
+
+// One equb with what its card needs. currentRound is the round that collects money now.
+export type EqubSummary = { equb: Equb; memberCount: number; paidRounds: number; currentRound?: Round }
 export type MyEqubSummary = EqubSummary & Pick<MyEqub, 'payoutTurn' | 'payoutDueDate'>
 
 // ---- Calls ----
@@ -98,6 +100,21 @@ export async function getMyEqubs(): Promise<MyEqubSummary[]> {
   )
 }
 
+// Every active equb, for the totals of the ADMIN. The backend gives at most 100 on one page.
+export async function getActiveEqubs() {
+  const first = await getEqubs('ACTIVE', 0, 100)
+  const all = first.content
+  for (let page = 1; page < first.totalPages; page++) {
+    all.push(...(await getEqubs('ACTIVE', page, 100)).content)
+  }
+  return all
+}
+
+// The oldest payments that an ADMIN must confirm or reject. totalElements counts all of them.
+export function getWaitingPayments(size: number) {
+  return request<Page<Payment>>('GET', `/api/payments?status=SUBMITTED&size=${size}`)
+}
+
 // Asks for a page with one equb, because only the total is needed.
 export async function countEqubs(status: EqubStatus) {
   const result = await request<Page<Equb>>('GET', `/api/equbs?status=${status}&size=1`)
@@ -115,9 +132,16 @@ async function addNumbers(equb: Equb): Promise<EqubSummary> {
     equb,
     memberCount: detail.members.length,
     paidRounds: rounds.filter((round) => round.status === 'PAID_OUT').length,
+    currentRound: rounds.find((round) => round.status === 'COLLECTING'),
   }
 }
 
 export function hasStarted(equb: Equb) {
   return equb.status === 'ACTIVE' || equb.status === 'COMPLETED'
+}
+
+// What one member receives. After the start nobody can join, so the pot is fixed.
+// Before the start this is the pot of a full equb.
+export function potOf({ equb, memberCount }: EqubSummary) {
+  return equb.contributionAmount * (hasStarted(equb) ? memberCount : equb.memberLimit)
 }

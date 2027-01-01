@@ -1,47 +1,45 @@
-import { UsersRound } from 'lucide-react'
+import { CircleCheck, Coins, UsersRound } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { hasStarted, type EqubSummary } from '../api.ts'
+import { hasStarted, potOf, type EqubSummary } from '../api.ts'
 import { money } from '../format.ts'
-import ProgressBar from './ProgressBar.tsx'
+import EqubProgress, { progressText } from './EqubProgress.tsx'
 import StatusLabel from './StatusLabel.tsx'
 
-type Props = { summary: EqubSummary; children?: ReactNode }
+type Props = { summary: EqubSummary; myTurn?: number | null; children?: ReactNode }
 
 // "children" is an extra line at the bottom, such as the member's own turn.
-export default function EqubCard({ summary, children }: Props) {
-  const { equb, memberCount, paidRounds } = summary
-  const started = hasStarted(equb)
-  // After the start nobody can join, so the pot is fixed. Before, this is the pot of a full equb.
-  const potMembers = started ? memberCount : equb.memberLimit
+export default function EqubCard({ summary, myTurn, children }: Props) {
+  const { equb, memberCount } = summary
 
   return (
-    <article className="card equb-card">
+    <article className={`card equb-card ${equb.status === 'CANCELLED' ? 'quiet' : ''}`}>
       <header>
-        <h3>{equb.name}</h3>
-        <StatusLabel status={equb.status} />
+        <EqubProgress summary={summary} highlighted={myTurn} small />
+        <div>
+          <h3>{equb.name}</h3>
+          <StatusLabel status={equb.status} />
+        </div>
       </header>
 
-      <p className="amount">
-        {money(equb.contributionAmount)}
-        <small>every {equb.roundDays} days</small>
+      <p className="pot">
+        <span>{hasStarted(equb) ? 'Pot' : 'Pot when full'}</span>
+        <strong>{money(potOf(summary))}</strong>
       </p>
 
-      <p className="facts">
-        <span>
+      <ul className="facts">
+        <li>
+          <Coins size={16} aria-hidden />
+          {money(equb.contributionAmount)} every {equb.roundDays} days
+        </li>
+        <li>
           <UsersRound size={16} aria-hidden />
           {memberCount} {memberCount === 1 ? 'member' : 'members'}
-        </span>
-        <span className="pot">
-          {started ? 'Pot' : 'Full pot'} {money(equb.contributionAmount * potMembers)}
-        </span>
-      </p>
-
-      {/* One round per member, so the number of members is also the number of rounds. */}
-      {started ? (
-        <ProgressBar label={`${paidRounds} of ${memberCount} rounds paid out`} value={paidRounds} max={memberCount} />
-      ) : (
-        <ProgressBar label={`${memberCount} of ${equb.memberLimit} places taken`} value={memberCount} max={equb.memberLimit} />
-      )}
+        </li>
+        <li>
+          <CircleCheck size={16} aria-hidden />
+          {progressText(summary)}
+        </li>
+      </ul>
 
       {children}
     </article>

@@ -32,7 +32,7 @@ export default function RegisterPage() {
   return (
     <AuthLayout>
       <title>Create an account · Equb Manager</title>
-      <form onSubmit={handleSubmit} noValidate>
+      <form className="card" onSubmit={handleSubmit} noValidate>
         <h1>Create an account</h1>
         {error && <ErrorMessage message={error.message} />}
 

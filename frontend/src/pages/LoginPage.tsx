@@ -36,7 +36,7 @@ export default function LoginPage() {
     <AuthLayout>
       <title>Log in · Equb Manager</title>
       {/* noValidate: the browser does not check the fields, so the backend's own messages are shown. */}
-      <form onSubmit={handleSubmit} noValidate>
+      <form className="card" onSubmit={handleSubmit} noValidate>
         <h1>Log in</h1>
         {registered && !error && <p className="notice" role="status">Your account is ready. Log in to start.</p>}
         {params.get('reason') === 'expired' && !error && (

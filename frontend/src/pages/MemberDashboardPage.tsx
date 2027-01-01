@@ -1,7 +1,8 @@
 import { Link } from 'react-router'
 import { getMyEqubs, type MyEqubSummary } from '../api.ts'
 import EqubCard from '../components/EqubCard.tsx'
-import PayoutCard from '../components/PayoutCard.tsx'
+import Hero from '../components/Hero.tsx'
+import NextPayout from '../components/NextPayout.tsx'
 import { EmptyState, ErrorMessage, LoadingCards } from '../components/States.tsx'
 import { date } from '../format.ts'
 import { useLoad } from '../useLoad.ts'
@@ -12,7 +13,8 @@ export default function MemberDashboardPage() {
   return (
     <>
       <title>Dashboard · Equb Manager</title>
-      <h1>Dashboard</h1>
+      <Hero>{equbs && <NextPayout equbs={equbs} />}</Hero>
+
       {error && <ErrorMessage message={error} onRetry={retry} />}
       {!equbs && !error && <LoadingCards count={3} />}
       {equbs?.length === 0 && (
@@ -23,11 +25,10 @@ export default function MemberDashboardPage() {
       )}
       {equbs && equbs.length > 0 && (
         <>
-          <PayoutCard equbs={equbs} />
           <h2>My equbs</h2>
           <div className="card-grid">
             {equbs.map((mine) => (
-              <EqubCard key={mine.equb.id} summary={mine}>
+              <EqubCard key={mine.equb.id} summary={mine} myTurn={mine.payoutTurn}>
                 <p className="turn">{turnText(mine)}</p>
               </EqubCard>
             ))}

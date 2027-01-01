@@ -12,12 +12,22 @@ export function date(isoDate: string) {
   return parse(isoDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
-// "in 12 days", "today" or "3 days ago".
-export function daysFromNow(isoDate: string) {
+// Whole days from today. It is negative when the date has passed.
+export function daysUntil(isoDate: string) {
   const today = new Date()
   today.setHours(0, 0, 0, 0)
-  const days = Math.round((parse(isoDate).getTime() - today.getTime()) / 86_400_000)
-  return new Intl.RelativeTimeFormat('en', { numeric: 'auto' }).format(days, 'day')
+  return Math.round((parse(isoDate).getTime() - today.getTime()) / 86_400_000)
+}
+
+// "in 12 days", "today" or "3 days ago".
+export function daysFromNow(isoDate: string) {
+  return new Intl.RelativeTimeFormat('en', { numeric: 'auto' }).format(daysUntil(isoDate), 'day')
+}
+
+export function greeting() {
+  const hour = new Date().getHours()
+  if (hour < 12) return 'Good morning'
+  return hour < 18 ? 'Good afternoon' : 'Good evening'
 }
 
 // new Date("2027-02-05") would mean midnight in London. This is midnight here.

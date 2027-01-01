@@ -20,15 +20,19 @@
 
   --lime: #c8f23c; /* only the pot, payouts and the active menu item */
   --on-lime: #142000;
-  --lime-dim: #a3ca22;
 
   --coral: #b93a23; /* warnings, as text */
   --coral-pale: #fde9e4;
   --coral-line: #f0826c;
 
-  --active-pale: #e0e8f8;
-  --active-text: #24427f;
+  --neutral: #52627a; /* draft */
   --neutral-pale: #e8edf1;
+  --blue: #24508f; /* active */
+  --blue-pale: #e0eafa;
+  --navy-pale: #dfe4ec; /* completed */
+
+  --seat-waiting: #c9d3dd; /* wheel on white */
+  --seat-waiting-navy: #30496d; /* wheel on navy */
 
   --shadow: 0 1px 2px rgb(11 27 51 / 0.05), 0 8px 24px rgb(11 27 51 / 0.07);
   --shadow-raised: 0 2px 4px rgb(11 27 51 / 0.07), 0 14px 32px rgb(11 27 51 / 0.13);
@@ -103,7 +107,7 @@ button {
 
 .card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 20px;
 }
 
@@ -151,33 +155,95 @@ button {
 }
 
 .status {
-  flex-shrink: 0;
+  display: inline-block;
   padding: 2px 10px;
   border-radius: 99px;
-  background: var(--neutral-pale);
-  color: var(--text-soft);
+  background: var(--tone-pale);
+  color: var(--tone);
   font-size: 0.8125rem;
   font-weight: 650;
 }
 
-.status-open {
-  background: var(--teal-pale);
-  color: var(--teal-dark);
+/* The two colours of each status, for the label and the status card. */
+.tone-draft {
+  --tone: var(--neutral);
+  --tone-pale: var(--neutral-pale);
 }
 
-.status-active {
-  background: var(--active-pale);
-  color: var(--active-text);
+.tone-open {
+  --tone: var(--teal-dark);
+  --tone-pale: var(--teal-pale);
 }
 
-.status-completed {
-  background: var(--navy);
-  color: var(--on-navy);
+.tone-active {
+  --tone: var(--blue);
+  --tone-pale: var(--blue-pale);
 }
 
-.status-cancelled {
-  background: var(--coral-pale);
-  color: var(--coral);
+.tone-completed {
+  --tone: var(--navy);
+  --tone-pale: var(--navy-pale);
+}
+
+.tone-cancelled {
+  --tone: var(--coral);
+  --tone-pale: var(--coral-pale);
+}
+
+.icon-tile {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--tone, var(--teal));
+  color: var(--card);
+}
+
+/* Only a screen reader gets this text. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- Cards appear one after another ---------- */
+.card-grid > *,
+.count-grid > *,
+.attention > *,
+.active-list > * {
+  animation: appear 420ms ease-out backwards;
+}
+
+:is(.card-grid, .count-grid, .attention, .active-list) > :nth-child(2) {
+  animation-delay: 70ms;
+}
+
+:is(.card-grid, .count-grid, .attention, .active-list) > :nth-child(3) {
+  animation-delay: 140ms;
+}
+
+:is(.card-grid, .count-grid, .attention, .active-list) > :nth-child(4) {
+  animation-delay: 210ms;
+}
+
+:is(.card-grid, .count-grid, .attention, .active-list) > :nth-child(5) {
+  animation-delay: 280ms;
+}
+
+:is(.card-grid, .count-grid, .attention, .active-list) > :nth-child(n + 6) {
+  animation-delay: 350ms;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
 }
 
 /* ---------- Frame: side menu and page ---------- */
@@ -282,194 +348,325 @@ button {
   display: grid;
   align-content: start;
   gap: 24px;
-  width: 100%;
-  max-width: 1180px;
-  padding: 40px 40px 56px;
-}
-
-.lead {
-  margin-top: -16px;
-  color: var(--text-soft);
+  min-width: 0;
+  padding: 32px 40px 56px;
 }
 
 /* ---------- Equb card ---------- */
 .equb-card {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 18px;
+  transition: box-shadow var(--speed), transform var(--speed);
+}
+
+.equb-card:hover {
+  box-shadow: var(--shadow-raised);
+  transform: translateY(-3px);
 }
 
 .equb-card header {
   display: flex;
-  align-items: start;
-  justify-content: space-between;
-  gap: 12px;
+  align-items: center;
+  gap: 16px;
+}
+
+.equb-card header div {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  min-width: 0;
 }
 
 .equb-card h3 {
-  min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.amount {
+.pot {
+  padding: 12px 16px 14px;
+  border-radius: 10px;
+  background: var(--lime);
+  color: var(--on-lime);
+}
+
+.pot span {
+  display: block;
+  font-size: 0.9375rem;
+}
+
+.pot strong {
   font-size: 1.875rem;
-  font-weight: 750;
+  font-weight: 800;
   line-height: 1.15;
   letter-spacing: -0.02em;
 }
 
-.amount small {
-  display: block;
-  margin-top: 4px;
-  color: var(--text-soft);
-  font-size: 0.9375rem;
-  font-weight: 400;
-  letter-spacing: 0;
-}
-
 .facts {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
+  display: grid;
   gap: 8px;
+  padding: 0;
+  list-style: none;
   font-size: 0.9375rem;
 }
 
-.facts span {
-  display: inline-flex;
+.facts li {
+  display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
-.facts .pot {
-  padding: 3px 10px;
-  border-radius: 8px;
-  background: var(--lime);
-  color: var(--on-lime);
-  font-weight: 650;
-}
-
-.progress {
-  margin-top: auto;
-  color: var(--text-soft);
-  font-size: 0.875rem;
-}
-
-.progress [role='progressbar'] {
-  height: 6px;
-  margin-top: 6px;
-  overflow: hidden;
-  border-radius: 99px;
-  background: var(--skeleton);
-}
-
-.progress [role='progressbar'] div {
-  height: 100%;
-  border-radius: 99px;
-  background: var(--teal);
+.facts svg {
+  flex-shrink: 0;
+  color: var(--teal);
 }
 
 .turn {
+  margin-top: auto;
   padding-top: 14px;
   border-top: 1px solid var(--line);
   font-size: 0.9375rem;
   font-weight: 600;
 }
 
+/* A cancelled equb: flat and grey, but the text stays easy to read. */
+.equb-card.quiet {
+  border: 1px solid var(--line);
+  background: none;
+  box-shadow: none;
+  color: var(--text-soft);
+}
+
+.equb-card.quiet:hover {
+  transform: none;
+}
+
+.quiet .pot {
+  background: var(--neutral-pale);
+  color: inherit;
+}
+
+.quiet .pot strong {
+  font-weight: 650;
+}
+
+.quiet .facts svg {
+  color: inherit;
+}
+
+.quiet .wheel-pot,
+.quiet .seat-filled {
+  fill: var(--seat-waiting);
+}
+
 /* ---------- Equb wheel ---------- */
 .wheel {
   display: block;
-  width: 100%;
+}
+
+.wheel-small {
+  flex-shrink: 0;
+  width: 76px;
 }
 
 .wheel-ring circle {
   fill: none;
-  stroke-width: 24;
+  stroke: var(--seat-waiting);
+  stroke-width: 26;
+}
+
+.wheel-ring .seat-filled {
+  stroke: var(--teal);
+}
+
+.wheel-ring .seat-highlighted {
+  stroke: var(--navy);
+}
+
+.quiet .wheel-ring .seat-filled {
+  stroke: var(--neutral);
+}
+
+.wheel-pot {
+  fill: var(--lime);
 }
 
 .wheel text {
+  fill: var(--on-lime);
   font-size: 20px;
   font-weight: 750;
 }
 
-/* ---------- Member dashboard ---------- */
-.payout-card {
+/* On navy the highlighted turn is lime, because it is the next payout. */
+.hero .wheel-ring circle,
+.auth-brand .wheel-ring circle {
+  stroke: var(--seat-waiting-navy);
+}
+
+.hero .wheel-ring .seat-filled,
+.auth-brand .wheel-ring .seat-filled {
+  stroke: var(--teal-bright);
+}
+
+.hero .wheel-ring .seat-highlighted,
+.auth-brand .wheel-ring .seat-highlighted {
+  stroke: var(--lime);
+}
+
+/* ---------- Navy band of the dashboards ---------- */
+.hero {
+  display: grid;
+  align-content: start;
+  gap: 20px;
+  padding: 30px 40px;
+  border-radius: var(--corner);
+  background: var(--navy);
+  box-shadow: var(--shadow);
+  color: var(--on-navy-soft);
+}
+
+/* While the data loads, the band already has its later height, so the page does not jump. */
+.hero:not(:has(.hero-body)) {
+  min-height: 282px;
+}
+
+.hero h1,
+.hero b {
+  color: var(--on-navy);
+}
+
+.hero-body {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 32px;
-  padding: 30px 36px;
-  border-radius: var(--corner);
-  background: var(--lime);
-  box-shadow: var(--shadow);
-  color: var(--on-lime);
 }
 
-.payout-card h2 {
-  font-size: 1.0625rem;
-}
-
-.payout-amount {
-  margin: 4px 0 12px;
-  font-size: clamp(2.5rem, 6vw, 4rem);
+.hero-amount {
+  color: var(--lime);
+  font-size: clamp(3rem, 7vw, 6.5rem);
   font-weight: 800;
-  line-height: 1.05;
-  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+  white-space: nowrap;
 }
 
-.payout-date {
-  font-size: 1.125rem;
+.hero figure {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 24px;
 }
 
-.payout-card .wheel {
-  flex: 0 0 190px;
-  width: 190px;
+.hero .wheel {
+  width: clamp(150px, 13vw, 220px);
+  margin-top: -36px; /* uses the free space next to the greeting */
 }
 
-.payout-card .seat-paid {
-  stroke: var(--teal);
+.hero figcaption b {
+  display: block;
 }
 
-.payout-card .seat-mine {
-  stroke: var(--navy);
+.countdown {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
 }
 
-.payout-card .seat-waiting {
-  stroke: var(--lime-dim);
+.countdown strong {
+  color: var(--on-navy);
+  font-size: 3rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
 }
 
-.payout-card .wheel-pot {
-  fill: var(--navy);
-}
-
-.payout-card .wheel text {
-  fill: var(--lime);
-}
-
-.no-payout p {
-  color: var(--text-soft);
+.countdown b {
+  display: block;
 }
 
 /* ---------- Admin dashboard ---------- */
+.attention {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.attention header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.attention header strong {
+  margin-left: auto;
+  font-size: 1.875rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.attention .needs-action {
+  --tone: var(--coral);
+}
+
+.needs-action header strong {
+  color: var(--coral);
+}
+
+.attention ul {
+  padding: 0;
+  list-style: none;
+}
+
+.attention li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.attention li:last-child {
+  border: 0;
+  padding-bottom: 0;
+}
+
+.attention header + p,
+.attention header + ul,
+.attention header + .error-message {
+  margin-top: 12px;
+}
+
+.attention p {
+  color: var(--text-soft);
+}
+
+.attention .error-message p {
+  color: inherit;
+}
+
 .count-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 20px;
 }
 
 .count-card {
   display: grid;
-  justify-items: start;
-  gap: 10px;
-  color: var(--text);
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 14px 8px;
+  background: var(--tone-pale);
+  color: var(--tone);
   text-decoration: none;
   transition: box-shadow var(--speed), transform var(--speed);
 }
 
 .count-card:hover {
   box-shadow: var(--shadow-raised);
-  transform: translateY(-2px);
+  transform: translateY(-3px);
 }
 
 .count-card strong {
@@ -477,6 +674,44 @@ button {
   font-weight: 800;
   line-height: 1;
   letter-spacing: -0.03em;
+}
+
+.count-card > :last-child {
+  grid-column: 1 / -1;
+}
+
+.active-list {
+  display: grid;
+  gap: 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.active-row {
+  display: grid;
+  grid-template-columns: 76px 1.6fr 1fr 1fr minmax(150px, auto);
+  align-items: center;
+  gap: 24px;
+  padding: 16px 22px;
+}
+
+.active-row div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.active-row div p {
+  color: var(--text-soft);
+  font-size: 0.9375rem;
+}
+
+.pot-chip {
+  justify-self: end;
+  padding: 6px 14px;
+  border-radius: 8px;
+  background: var(--lime);
+  color: var(--on-lime);
+  font-weight: 750;
 }
 
 /* ---------- Equb list ---------- */
@@ -588,11 +823,9 @@ button {
 }
 
 .auth-brand {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 28px;
-  padding: 40px 48px;
+  position: relative;
+  overflow: hidden;
+  padding: 40px 48px 0;
   background: var(--navy);
   color: var(--on-navy-soft);
 }
@@ -603,51 +836,32 @@ button {
 }
 
 .auth-claim {
-  max-width: 22ch;
+  max-width: 17ch;
+  margin: 28px 0 12px;
+  font-size: clamp(2.5rem, 3.6vw, 4rem);
+  font-weight: 750;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
   text-wrap: balance;
-  margin-bottom: 10px;
-  font-size: clamp(1.5rem, 2.6vw, 2.125rem);
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
 }
 
+/* As wide as the navy side. The bottom is cut off on a low screen. */
 .auth-brand .wheel {
-  align-self: center;
-  max-width: min(340px, 44vh);
+  position: absolute;
+  left: 0;
+  width: 100%;
+  margin-top: 28px;
 }
 
 .auth-brand .wheel-ring {
   transform-origin: 100px 100px;
-  animation: turn-in 900ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  animation: spin 120s linear infinite;
 }
 
-@keyframes turn-in {
-  from {
-    opacity: 0;
-    transform: rotate(-70deg);
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
   }
-}
-
-.auth-brand .seat-paid {
-  stroke: var(--teal-bright);
-}
-
-.auth-brand .seat-mine,
-.auth-brand .wheel-pot {
-  stroke: var(--lime);
-}
-
-.auth-brand .wheel-pot {
-  fill: var(--lime);
-}
-
-.auth-brand .seat-waiting {
-  stroke: var(--navy-light);
-}
-
-.auth-brand .wheel text {
-  fill: var(--on-lime);
 }
 
 .auth-form {
@@ -660,7 +874,8 @@ button {
   display: grid;
   gap: 20px;
   width: 100%;
-  max-width: 380px;
+  max-width: 440px;
+  padding: 36px;
 }
 
 .notice {
@@ -703,6 +918,26 @@ button {
   color: var(--coral);
   font-size: 0.9375rem;
   font-weight: 600;
+}
+
+/* ---------- Small laptop and tablet ---------- */
+@media (max-width: 1150px) {
+  .card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .count-grid {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+
+  .hero figure {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .active-row {
+    gap: 16px;
+  }
 }
 
 /* ---------- Phone and small tablet ---------- */
@@ -760,25 +995,57 @@ button {
     padding: 24px 16px 100px;
   }
 
-  .lead {
-    margin-top: -12px;
-  }
-
   .count-grid {
     grid-template-columns: 1fr 1fr;
     gap: 14px;
   }
 
-  .payout-card {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 24px;
-    padding: 24px;
+  .card-grid,
+  .attention {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .payout-card .wheel {
-    flex: none;
-    align-self: center;
+  .hero {
+    padding: 24px 20px;
+  }
+
+  .hero-body {
+    flex-direction: column;
+    align-items: start;
+    gap: 24px;
+  }
+
+  .hero .wheel {
+    width: 120px;
+    margin: 0;
+  }
+
+  .hero figure {
+    flex-direction: row;
+    gap: 18px;
+  }
+
+  .count-card:last-child {
+    grid-column: 1 / -1;
+  }
+
+  /* First line: wheel and name. Second line: recipient and date. Last line: the pot. */
+  .active-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px 18px;
+  }
+
+  .active-row div {
+    flex: 1 1 40%;
+  }
+
+  .active-row .wheel + div {
+    flex-basis: calc(100% - 94px);
+  }
+
+  .active-row .pot-chip {
+    flex: 1 1 100%;
   }
 
   .auth {
@@ -788,24 +1055,33 @@ button {
 
   /* A short brand part, so the form is visible without scrolling. */
   .auth-brand {
-    display: grid;
-    grid-template-columns: 1fr 104px;
-    align-items: center;
-    gap: 12px 20px;
-    padding: 22px 20px;
-  }
-
-  .auth-brand .wheel {
-    grid-area: 1 / 2 / 3 / 3;
+    padding: 20px 170px 24px 20px;
   }
 
   .auth-claim {
     margin: 0;
-    font-size: 1.125rem;
+    font-size: 1.5rem;
+    line-height: 1.15;
   }
 
   .auth-claim + p {
     display: none;
+  }
+
+  .auth-brand .wheel {
+    top: 14px;
+    right: -84px;
+    left: auto;
+    width: 236px;
+    margin: 0;
+  }
+
+  .auth-form {
+    padding: 20px 16px;
+  }
+
+  .auth-form form {
+    padding: 24px 20px;
   }
 
   .auth-form {
@@ -820,7 +1096,8 @@ button {
     transition: none !important;
   }
 
-  .count-card:hover {
+  .count-card:hover,
+  .equb-card:hover {
     transform: none;
   }
 }
