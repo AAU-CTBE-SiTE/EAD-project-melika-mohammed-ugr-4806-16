@@ -592,7 +592,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"It has 2 members\", () => pm.expect(pm.response.json().members.length).to.eql(2));"
+                  "pm.test(\"It has 2 members\", () => pm.expect(pm.response.json().members.length).to.eql(2));",
+                  "pm.test(\"memberCount is 2\", () => pm.expect(pm.response.json().equb.memberCount).to.eql(2));"
                 ]
               }
             }

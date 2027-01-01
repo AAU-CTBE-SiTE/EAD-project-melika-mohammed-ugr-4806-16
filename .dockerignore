@@ -13,6 +13,9 @@
 .idea
 .vscode
 
+# The frontend has its own build, with its own .dockerignore.
+frontend
+
 # Not needed to build the jars. Leaving them out also keeps the build cache valid.
 *.md
 *.pdf

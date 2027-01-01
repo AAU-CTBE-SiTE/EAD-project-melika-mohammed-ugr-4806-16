@@ -142,7 +142,8 @@ public class EqubController {
     }
 
     @Operation(summary = "List equbs",
-            description = "Can be filtered by status.")
+            description = "The newest equb is first. Can be filtered by status. "
+                    + "Each equb has its memberCount and its paidRounds.")
     @ApiResponse(responseCode = "200", description = "OK")
     @ApiResponse(responseCode = "400", description = "A filter or page value is not valid")
     @ApiResponse(responseCode = "401", description = "The token is missing, wrong or expired")

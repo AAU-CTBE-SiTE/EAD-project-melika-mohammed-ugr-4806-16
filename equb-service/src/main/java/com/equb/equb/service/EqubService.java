@@ -19,6 +19,7 @@ import com.equb.equb.exception.EqubNotFoundException;
 import com.equb.equb.exception.MemberLimitTooHighException;
 import com.equb.equb.exception.NotEnoughMembersException;
 import com.equb.equb.exception.WrongEqubStateException;
+import com.equb.equb.repository.EqubCount;
 import com.equb.equb.repository.EqubRepository;
 import com.equb.equb.repository.MembershipRepository;
 import com.equb.equb.repository.RoundRepository;
@@ -26,7 +27,10 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -64,7 +68,8 @@ public class EqubService {
         }
         Equb equb = new Equb(request.name(), request.contributionAmount(),
                 request.memberLimit(), request.roundDays(), adminId);
-        return EqubResponse.from(equbRepository.save(equb));
+        // A new equb has no members and no rounds yet.
+        return EqubResponse.from(equbRepository.save(equb), 0, 0);
     }
 
     // There is no save() in open and cancel. Hibernate saves a changed entity when the transaction ends.
@@ -75,7 +80,7 @@ public class EqubService {
             throw new WrongEqubStateException("open", equb.getStatus());
         }
         equb.setStatus(EqubStatus.OPEN);
-        return EqubResponse.from(equb);
+        return toResponse(equb);
     }
 
     @Transactional
@@ -85,7 +90,7 @@ public class EqubService {
             throw new WrongEqubStateException("cancel", equb.getStatus());
         }
         equb.setStatus(EqubStatus.CANCELLED);
-        return EqubResponse.from(equb);
+        return toResponse(equb);
     }
 
     @Transactional
@@ -124,7 +129,7 @@ public class EqubService {
         equb.setStatus(EqubStatus.ACTIVE);
         // The first member of the shuffled list has turn 1.
         roundRepository.save(new Round(equb, 1, members.get(0), equb.dueDateOf(1)));
-        return EqubResponse.from(equb);
+        return EqubResponse.from(equb, members.size(), 0);
     }
 
     // The list is empty until the equb starts.
@@ -147,15 +152,21 @@ public class EqubService {
     }
 
     public List<MyEqubResponse> findMyEqubs(Long userId) {
-        return membershipRepository.findByUserIdWithEqub(userId).stream().map(EqubService::toMyEqub).toList();
+        List<Membership> mine = membershipRepository.findByUserIdWithEqub(userId);
+        List<EqubResponse> equbs = toResponses(mine.stream().map(Membership::getEqub).toList());
+        List<MyEqubResponse> result = new ArrayList<>();
+        // Both lists have the same order.
+        for (int i = 0; i < mine.size(); i++) {
+            result.add(toMyEqub(mine.get(i), equbs.get(i)));
+        }
+        return result;
     }
 
-    private static MyEqubResponse toMyEqub(Membership membership) {
-        Equb equb = membership.getEqub();
+    private static MyEqubResponse toMyEqub(Membership membership, EqubResponse equb) {
         Integer turn = membership.getPayoutOrder();
         // Turn 3 is paid in round 3, so the turn is also the round number.
-        LocalDate dueDate = turn == null ? null : equb.dueDateOf(turn);
-        return new MyEqubResponse(EqubResponse.from(equb), turn, dueDate);
+        LocalDate dueDate = turn == null ? null : membership.getEqub().dueDateOf(turn);
+        return new MyEqubResponse(equb, turn, dueDate);
     }
 
     public EqubDetailResponse findEqub(Long id) {
@@ -163,17 +174,37 @@ public class EqubService {
         List<MemberResponse> members = membershipRepository.findByEqubIdOrderById(id).stream()
                 .map(MemberResponse::from)
                 .toList();
-        return new EqubDetailResponse(EqubResponse.from(equb), members);
+        return new EqubDetailResponse(toResponse(equb), members);
     }
 
     // status may be null, which means all statuses.
     public PageResponse<EqubResponse> findEqubs(EqubStatus status, int page, int size) {
-        // A fixed order, so that no equb is repeated or missed between two pages.
-        Pageable pageable = PageRequest.of(page, size, Sort.by("id"));
+        // The newest equb first, because the newest has the highest id. Two equbs never have the same id,
+        // so the order between two pages is always clear.
+        Pageable pageable = PageRequest.of(page, size, Sort.by("id").descending());
         Page<Equb> equbs = status == null
                 ? equbRepository.findAll(pageable)
                 : equbRepository.findByStatus(status, pageable);
-        return PageResponse.from(equbs.map(EqubResponse::from));
+        return PageResponse.from(new PageImpl<>(toResponses(equbs.getContent()), pageable, equbs.getTotalElements()));
+    }
+
+    private EqubResponse toResponse(Equb equb) {
+        return toResponses(List.of(equb)).get(0);
+    }
+
+    // Two grouped queries for the whole list, and not two more queries for each equb.
+    private List<EqubResponse> toResponses(List<Equb> equbs) {
+        List<Long> ids = equbs.stream().map(Equb::getId).toList();
+        Map<Long, Integer> members = toMap(membershipRepository.countMembers(ids));
+        Map<Long, Integer> paidRounds = toMap(roundRepository.countPaidRounds(ids));
+        return equbs.stream()
+                .map(equb -> EqubResponse.from(equb, members.getOrDefault(equb.getId(), 0),
+                        paidRounds.getOrDefault(equb.getId(), 0)))
+                .toList();
+    }
+
+    private static Map<Long, Integer> toMap(List<EqubCount> counts) {
+        return counts.stream().collect(Collectors.toMap(EqubCount::equbId, row -> (int) row.count()));
     }
 
     private Equb findOrThrow(Long id) {
