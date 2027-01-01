@@ -1,0 +1,826 @@
+/* ---------- Colours and shared sizes ---------- */
+:root {
+  --page: #eef2f5; /* cool light grey background */
+  --card: #ffffff;
+  --text: #0f1e33;
+  --text-soft: #52627a;
+  --line: #d5dde5;
+  --field-line: #7b8a9d; /* dark enough to see the edge of an input */
+  --skeleton: #e3e9ee;
+
+  --navy: #0b1b33; /* side menu */
+  --navy-light: #1a3050;
+  --on-navy: #ffffff;
+  --on-navy-soft: #b4c2d6;
+
+  --teal: #0b766e; /* main colour */
+  --teal-dark: #085a54;
+  --teal-bright: #2bb5a8; /* teal on navy */
+  --teal-pale: #dcf0ee;
+
+  --lime: #c8f23c; /* only the pot, payouts and the active menu item */
+  --on-lime: #142000;
+  --lime-dim: #a3ca22;
+
+  --coral: #b93a23; /* warnings, as text */
+  --coral-pale: #fde9e4;
+  --coral-line: #f0826c;
+
+  --active-pale: #e0e8f8;
+  --active-text: #24427f;
+  --neutral-pale: #e8edf1;
+
+  --shadow: 0 1px 2px rgb(11 27 51 / 0.05), 0 8px 24px rgb(11 27 51 / 0.07);
+  --shadow-raised: 0 2px 4px rgb(11 27 51 / 0.07), 0 14px 32px rgb(11 27 51 / 0.13);
+
+  --corner: 14px;
+  --speed: 160ms;
+}
+
+@font-face {
+  font-family: Figtree;
+  src: url('./assets/figtree.woff2') format('woff2');
+  font-weight: 300 900;
+  font-display: swap;
+}
+
+/* ---------- Basics ---------- */
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+body {
+  background: var(--page);
+  color: var(--text);
+  font: 400 1rem/1.5 Figtree, 'Segoe UI', system-ui, sans-serif;
+}
+
+h1 {
+  font-size: 2rem;
+  font-weight: 750;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: 1.25rem;
+  line-height: 1.3;
+}
+
+h3 {
+  font-size: 1.0625rem;
+  line-height: 1.35;
+}
+
+a {
+  color: var(--teal);
+  font-weight: 600;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--teal);
+  outline-offset: 2px;
+}
+
+/* ---------- Shared parts ---------- */
+.card {
+  background: var(--card);
+  border-radius: var(--corner);
+  box-shadow: var(--shadow);
+  padding: 22px;
+}
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+  gap: 20px;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 20px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--teal);
+  color: var(--card);
+  font-weight: 650;
+  text-decoration: none;
+  transition: background var(--speed), border-color var(--speed);
+}
+
+.button:hover {
+  background: var(--teal-dark);
+}
+
+.button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.button.secondary {
+  background: var(--card);
+  border-color: var(--line);
+  color: var(--text);
+}
+
+.button.secondary:hover:enabled {
+  border-color: var(--teal);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.status {
+  flex-shrink: 0;
+  padding: 2px 10px;
+  border-radius: 99px;
+  background: var(--neutral-pale);
+  color: var(--text-soft);
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+.status-open {
+  background: var(--teal-pale);
+  color: var(--teal-dark);
+}
+
+.status-active {
+  background: var(--active-pale);
+  color: var(--active-text);
+}
+
+.status-completed {
+  background: var(--navy);
+  color: var(--on-navy);
+}
+
+.status-cancelled {
+  background: var(--coral-pale);
+  color: var(--coral);
+}
+
+/* ---------- Frame: side menu and page ---------- */
+.layout {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+  padding: 28px 18px 22px;
+  background: var(--navy);
+  color: var(--on-navy);
+}
+
+.sidebar :focus-visible {
+  outline-color: var(--on-navy);
+}
+
+.sidebar .brand {
+  padding-left: 6px;
+}
+
+.menu {
+  display: grid;
+  gap: 6px;
+}
+
+.menu a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 0 14px;
+  border-radius: 10px;
+  color: var(--on-navy-soft);
+  text-decoration: none;
+  transition: background var(--speed), color var(--speed);
+}
+
+.menu a:hover {
+  background: var(--navy-light);
+  color: var(--on-navy);
+}
+
+/* React Router adds the class "active" to the link of the open page. */
+.menu a.active {
+  background: var(--lime);
+  color: var(--on-lime);
+}
+
+.account {
+  margin-top: auto;
+  display: grid;
+  gap: 14px;
+  padding: 18px 6px 0;
+  border-top: 1px solid var(--navy-light);
+}
+
+.account p {
+  min-width: 0;
+}
+
+.account strong,
+.account span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.account span {
+  color: var(--on-navy-soft);
+  font-size: 0.875rem;
+}
+
+.account button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--on-navy-soft);
+  border-radius: 10px;
+  background: none;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background var(--speed);
+}
+
+.account button:hover {
+  background: var(--navy-light);
+}
+
+.layout main {
+  display: grid;
+  align-content: start;
+  gap: 24px;
+  width: 100%;
+  max-width: 1180px;
+  padding: 40px 40px 56px;
+}
+
+.lead {
+  margin-top: -16px;
+  color: var(--text-soft);
+}
+
+/* ---------- Equb card ---------- */
+.equb-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.equb-card header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.equb-card h3 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.amount {
+  font-size: 1.875rem;
+  font-weight: 750;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.amount small {
+  display: block;
+  margin-top: 4px;
+  color: var(--text-soft);
+  font-size: 0.9375rem;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.9375rem;
+}
+
+.facts span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.facts .pot {
+  padding: 3px 10px;
+  border-radius: 8px;
+  background: var(--lime);
+  color: var(--on-lime);
+  font-weight: 650;
+}
+
+.progress {
+  margin-top: auto;
+  color: var(--text-soft);
+  font-size: 0.875rem;
+}
+
+.progress [role='progressbar'] {
+  height: 6px;
+  margin-top: 6px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--skeleton);
+}
+
+.progress [role='progressbar'] div {
+  height: 100%;
+  border-radius: 99px;
+  background: var(--teal);
+}
+
+.turn {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+/* ---------- Equb wheel ---------- */
+.wheel {
+  display: block;
+  width: 100%;
+}
+
+.wheel-ring circle {
+  fill: none;
+  stroke-width: 24;
+}
+
+.wheel text {
+  font-size: 20px;
+  font-weight: 750;
+}
+
+/* ---------- Member dashboard ---------- */
+.payout-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px;
+  padding: 30px 36px;
+  border-radius: var(--corner);
+  background: var(--lime);
+  box-shadow: var(--shadow);
+  color: var(--on-lime);
+}
+
+.payout-card h2 {
+  font-size: 1.0625rem;
+}
+
+.payout-amount {
+  margin: 4px 0 12px;
+  font-size: clamp(2.5rem, 6vw, 4rem);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+}
+
+.payout-date {
+  font-size: 1.125rem;
+}
+
+.payout-card .wheel {
+  flex: 0 0 190px;
+  width: 190px;
+}
+
+.payout-card .seat-paid {
+  stroke: var(--teal);
+}
+
+.payout-card .seat-mine {
+  stroke: var(--navy);
+}
+
+.payout-card .seat-waiting {
+  stroke: var(--lime-dim);
+}
+
+.payout-card .wheel-pot {
+  fill: var(--navy);
+}
+
+.payout-card .wheel text {
+  fill: var(--lime);
+}
+
+.no-payout p {
+  color: var(--text-soft);
+}
+
+/* ---------- Admin dashboard ---------- */
+.count-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 20px;
+}
+
+.count-card {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  color: var(--text);
+  text-decoration: none;
+  transition: box-shadow var(--speed), transform var(--speed);
+}
+
+.count-card:hover {
+  box-shadow: var(--shadow-raised);
+  transform: translateY(-2px);
+}
+
+.count-card strong {
+  font-size: 3rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+/* ---------- Equb list ---------- */
+.filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filter button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: var(--card);
+  font-weight: 600;
+  transition: background var(--speed), border-color var(--speed), color var(--speed);
+}
+
+.filter button:hover {
+  border-color: var(--teal);
+}
+
+.filter button[aria-pressed='true'] {
+  background: var(--teal);
+  border-color: var(--teal);
+  color: var(--card);
+}
+
+.page-buttons {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+}
+
+/* ---------- Loading, empty and error ---------- */
+.skeleton {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+}
+
+.card-grid .skeleton {
+  min-height: 220px;
+}
+
+.skeleton span {
+  height: 18px;
+  border-radius: 8px;
+  background: var(--skeleton);
+  animation: pulse 1.3s ease-in-out infinite alternate;
+}
+
+.skeleton span:nth-child(2) {
+  width: 60%;
+  height: 36px;
+}
+
+.skeleton span:nth-child(3) {
+  width: 80%;
+}
+
+@keyframes pulse {
+  to {
+    opacity: 0.45;
+  }
+}
+
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 52px 24px;
+  text-align: center;
+}
+
+.empty p {
+  color: var(--text-soft);
+}
+
+.error-message {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--coral-line);
+  border-radius: 10px;
+  background: var(--coral-pale);
+  color: var(--coral);
+  font-weight: 600;
+}
+
+.error-message svg {
+  flex-shrink: 0;
+}
+
+.error-message p {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ---------- Login and register ---------- */
+.auth {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  min-height: 100vh;
+}
+
+.auth-brand {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 28px;
+  padding: 40px 48px;
+  background: var(--navy);
+  color: var(--on-navy-soft);
+}
+
+.auth-brand .brand,
+.auth-claim {
+  color: var(--on-navy);
+}
+
+.auth-claim {
+  max-width: 22ch;
+  text-wrap: balance;
+  margin-bottom: 10px;
+  font-size: clamp(1.5rem, 2.6vw, 2.125rem);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.auth-brand .wheel {
+  align-self: center;
+  max-width: min(340px, 44vh);
+}
+
+.auth-brand .wheel-ring {
+  transform-origin: 100px 100px;
+  animation: turn-in 900ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@keyframes turn-in {
+  from {
+    opacity: 0;
+    transform: rotate(-70deg);
+  }
+}
+
+.auth-brand .seat-paid {
+  stroke: var(--teal-bright);
+}
+
+.auth-brand .seat-mine,
+.auth-brand .wheel-pot {
+  stroke: var(--lime);
+}
+
+.auth-brand .wheel-pot {
+  fill: var(--lime);
+}
+
+.auth-brand .seat-waiting {
+  stroke: var(--navy-light);
+}
+
+.auth-brand .wheel text {
+  fill: var(--on-lime);
+}
+
+.auth-form {
+  display: grid;
+  place-items: center;
+  padding: 32px 24px;
+}
+
+.auth-form form {
+  display: grid;
+  gap: 20px;
+  width: 100%;
+  max-width: 380px;
+}
+
+.notice {
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: var(--teal-pale);
+  color: var(--teal-dark);
+  font-weight: 600;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+}
+
+.field label {
+  font-weight: 600;
+}
+
+.field input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--field-line);
+  border-radius: 10px;
+  background: var(--card);
+  transition: border-color var(--speed);
+}
+
+.field input:focus-visible {
+  border-color: var(--teal);
+  outline-offset: 0;
+}
+
+.field input[aria-invalid='true'] {
+  border-color: var(--coral);
+}
+
+.field-error {
+  color: var(--coral);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+/* ---------- Phone and small tablet ---------- */
+@media (max-width: 800px) {
+  .layout {
+    display: block;
+  }
+
+  /* The side menu becomes a top bar, and its links move to the bottom of the screen. */
+  .sidebar {
+    z-index: 1;
+    height: auto;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 16px;
+  }
+
+  .sidebar .brand {
+    flex-shrink: 0;
+    padding: 0;
+  }
+
+  /* Only the name fits next to the button, so the role is hidden here. */
+  .account span {
+    display: none;
+  }
+
+  .menu {
+    position: fixed;
+    inset: auto 0 0;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+    background: var(--navy);
+  }
+
+  .menu a {
+    justify-content: center;
+  }
+
+  .account {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font-size: 0.9375rem;
+  }
+
+  .layout main {
+    gap: 20px;
+    padding: 24px 16px 100px;
+  }
+
+  .lead {
+    margin-top: -12px;
+  }
+
+  .count-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+
+  .payout-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 24px;
+    padding: 24px;
+  }
+
+  .payout-card .wheel {
+    flex: none;
+    align-self: center;
+  }
+
+  .auth {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+
+  /* A short brand part, so the form is visible without scrolling. */
+  .auth-brand {
+    display: grid;
+    grid-template-columns: 1fr 104px;
+    align-items: center;
+    gap: 12px 20px;
+    padding: 22px 20px;
+  }
+
+  .auth-brand .wheel {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+
+  .auth-claim {
+    margin: 0;
+    font-size: 1.125rem;
+  }
+
+  .auth-claim + p {
+    display: none;
+  }
+
+  .auth-form {
+    place-items: start center;
+  }
+}
+
+/* ---------- People who prefer less motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .count-card:hover {
+    transform: none;
+  }
+}
