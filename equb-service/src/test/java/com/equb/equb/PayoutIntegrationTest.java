@@ -8,6 +8,8 @@ import com.equb.equb.dto.EqubDetailResponse;
 import com.equb.equb.dto.EqubResponse;
 import com.equb.equb.dto.MemberPaymentResponse;
 import com.equb.equb.dto.MemberResponse;
+import com.equb.equb.dto.MyEqubResponse;
+import com.equb.equb.dto.PageResponse;
 import com.equb.equb.dto.RoundResponse;
 import com.equb.equb.entity.EqubStatus;
 import com.equb.equb.entity.RoundStatus;
@@ -33,6 +35,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
+import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
@@ -129,6 +132,19 @@ class PayoutIntegrationTest {
         return get(ADMIN, "/api/equbs/" + equbId + "/rounds", RoundResponse[].class).getBody();
     }
 
+    // Reads the numbers from the list, from the detail and from "mine". All three must agree.
+    private void expectCounts(Long equbId, String member, int memberCount, int paidRounds) {
+        EqubResponse detail = get(ADMIN, "/api/equbs/" + equbId, EqubDetailResponse.class).getBody().equb();
+        assertThat(detail.memberCount()).isEqualTo(memberCount);
+        assertThat(detail.paidRounds()).isEqualTo(paidRounds);
+        PageResponse<EqubResponse> list = http.exchange(
+                RequestEntity.get("/api/equbs?size=100").headers(h -> h.setBearerAuth(ADMIN)).build(),
+                new ParameterizedTypeReference<PageResponse<EqubResponse>>() { }).getBody();
+        assertThat(list.content()).contains(detail);
+        assertThat(get(member, "/api/equbs/mine", MyEqubResponse[].class).getBody())
+                .extracting(MyEqubResponse::equb).contains(detail);
+    }
+
     private EqubStatus equbStatus(Long equbId) {
         return get(ADMIN, "/api/equbs/" + equbId, EqubDetailResponse.class).getBody().equb().status();
     }
@@ -171,6 +187,7 @@ class PayoutIntegrationTest {
             assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
             assertThat(response.getBody().roundNo()).isEqualTo(roundNo);
             assertThat(response.getBody().status()).isEqualTo(RoundStatus.PAID_OUT);
+            expectCounts(id, ABEBE, 3, roundNo);
         }
 
         assertThat(equbStatus(id)).isEqualTo(EqubStatus.COMPLETED);

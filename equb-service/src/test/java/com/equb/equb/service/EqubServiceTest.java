@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -27,6 +28,7 @@ import com.equb.equb.exception.EqubNotFoundException;
 import com.equb.equb.exception.MemberLimitTooHighException;
 import com.equb.equb.exception.NotEnoughMembersException;
 import com.equb.equb.exception.WrongEqubStateException;
+import com.equb.equb.repository.EqubCount;
 import com.equb.equb.repository.EqubRepository;
 import com.equb.equb.repository.MembershipRepository;
 import com.equb.equb.repository.RoundRepository;
@@ -62,8 +64,8 @@ class EqubServiceTest {
     private static final Clock CLOCK = Clock.fixed(
             Instant.parse("2027-01-09T22:00:00Z"), ZoneId.of("Africa/Addis_Ababa"));
 
-    // Page 1 is the second page, because pages start at 0.
-    private static final PageRequest SECOND_PAGE = PageRequest.of(1, 2, Sort.by("id"));
+    // Page 1 is the second page, because pages start at 0. The newest equb has the highest id.
+    private static final PageRequest SECOND_PAGE = PageRequest.of(1, 2, Sort.by("id").descending());
 
     @Mock
     private EqubRepository equbRepository;
@@ -104,7 +106,7 @@ class EqubServiceTest {
         EqubResponse response = equbService.create(requestWithLimit(12), 1L);
 
         assertThat(response).isEqualTo(new EqubResponse(
-                null, "Family", new BigDecimal("500.00"), 12, 30, null, EqubStatus.DRAFT, 1L));
+                null, "Family", new BigDecimal("500.00"), 12, 30, null, EqubStatus.DRAFT, 1L, 0, 0));
     }
 
     @Test
@@ -219,6 +221,8 @@ class EqubServiceTest {
 
         assertThat(response.status()).isEqualTo(EqubStatus.ACTIVE);
         assertThat(response.startDate()).isEqualTo(TODAY);
+        assertThat(response.memberCount()).isEqualTo(3);
+        assertThat(response.paidRounds()).isZero();
         assertThat(dawit.getPayoutOrder()).isEqualTo(1);
         assertThat(sara.getPayoutOrder()).isEqualTo(2);
         assertThat(abebe.getPayoutOrder()).isEqualTo(3);
@@ -306,13 +310,17 @@ class EqubServiceTest {
         Membership withTurn = new Membership(started, 7L, "abebe");
         withTurn.setPayoutOrder(2);
         Equb notStarted = equbWith(EqubStatus.OPEN);
+        ReflectionTestUtils.setField(notStarted, "id", 6L);
+        when(membershipRepository.countMembers(List.of(EQUB_ID, 6L))).thenReturn(
+                List.of(new EqubCount(EQUB_ID, 3), new EqubCount(6L, 1)));
+        when(roundRepository.countPaidRounds(List.of(EQUB_ID, 6L))).thenReturn(List.of(new EqubCount(EQUB_ID, 1)));
         when(membershipRepository.findByUserIdWithEqub(7L)).thenReturn(
                 List.of(withTurn, new Membership(notStarted, 7L, "abebe")));
 
         // Turn 2 with 30 days in each round is 60 days after the start.
         assertThat(equbService.findMyEqubs(7L)).containsExactly(
-                new MyEqubResponse(EqubResponse.from(started), 2, LocalDate.of(2027, 3, 11)),
-                new MyEqubResponse(EqubResponse.from(notStarted), null, null));
+                new MyEqubResponse(EqubResponse.from(started, 3, 1), 2, LocalDate.of(2027, 3, 11)),
+                new MyEqubResponse(EqubResponse.from(notStarted, 1, 0), null, null));
     }
 
     @Test
@@ -333,9 +341,11 @@ class EqubServiceTest {
         when(membershipRepository.findByEqubIdOrderById(EQUB_ID)).thenReturn(
                 List.of(new Membership(equb, 7L, "abebe"), new Membership(equb, 8L, "sara")));
 
+        when(membershipRepository.countMembers(List.of(EQUB_ID))).thenReturn(List.of(new EqubCount(EQUB_ID, 2)));
+
         EqubDetailResponse result = equbService.findEqub(EQUB_ID);
 
-        assertThat(result.equb()).isEqualTo(EqubResponse.from(equb));
+        assertThat(result.equb()).isEqualTo(EqubResponse.from(equb, 2, 0));
         assertThat(result.members()).containsExactly(
                 new MemberResponse(7L, "abebe"), new MemberResponse(8L, "sara"));
     }
@@ -351,6 +361,24 @@ class EqubServiceTest {
         assertThat(result.page()).isEqualTo(1);
         assertThat(result.totalElements()).isEqualTo(3);
         assertThat(result.totalPages()).isEqualTo(2);
+    }
+
+    @Test
+    void aListCountsTheMembersAndPaidRoundsOfAllEqubsWithOneQueryEach() {
+        Equb first = equbWith(EqubStatus.ACTIVE);
+        Equb second = equbWith(EqubStatus.DRAFT);
+        ReflectionTestUtils.setField(second, "id", 6L);
+        when(equbRepository.findAll(SECOND_PAGE)).thenReturn(new PageImpl<>(List.of(first, second), SECOND_PAGE, 4));
+        when(membershipRepository.countMembers(List.of(EQUB_ID, 6L))).thenReturn(List.of(new EqubCount(EQUB_ID, 3)));
+        when(roundRepository.countPaidRounds(List.of(EQUB_ID, 6L))).thenReturn(List.of(new EqubCount(EQUB_ID, 2)));
+
+        PageResponse<EqubResponse> result = equbService.findEqubs(null, 1, 2);
+
+        // The second equb has no row in the grouped queries, so its numbers are 0.
+        assertThat(result.content()).containsExactly(
+                EqubResponse.from(first, 3, 2), EqubResponse.from(second, 0, 0));
+        verify(membershipRepository, times(1)).countMembers(any());
+        verify(roundRepository, times(1)).countPaidRounds(any());
     }
 
     @Test

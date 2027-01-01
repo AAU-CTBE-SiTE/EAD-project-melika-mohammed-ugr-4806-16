@@ -69,7 +69,7 @@ class EqubControllerTest {
     private EqubService equbService;
 
     private static EqubResponse equbWith(EqubStatus status) {
-        return new EqubResponse(5L, "Family", new BigDecimal("500.50"), 3, 30, null, status, 1L);
+        return new EqubResponse(5L, "Family", new BigDecimal("500.50"), 3, 30, null, status, 1L, 2, 1);
     }
 
     private ResultActions perform(String token, MockHttpServletRequestBuilder request) throws Exception {
@@ -210,7 +210,7 @@ class EqubControllerTest {
     @Test
     void adminStarts() throws Exception {
         when(equbService.start(5L)).thenReturn(new EqubResponse(5L, "Family", new BigDecimal("500.50"), 3, 30,
-                LocalDate.of(2027, 1, 10), EqubStatus.ACTIVE, 1L));
+                LocalDate.of(2027, 1, 10), EqubStatus.ACTIVE, 1L, 3, 0));
 
         perform(ADMIN, post("/api/equbs/5/start"))
                 .andExpect(status().isOk())
@@ -312,6 +312,8 @@ class EqubControllerTest {
         perform(USER, get("/api/equbs"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].id").value(5))
+                .andExpect(jsonPath("$.content[0].memberCount").value(2))
+                .andExpect(jsonPath("$.content[0].paidRounds").value(1))
                 .andExpect(jsonPath("$.totalElements").value(1));
     }
 
