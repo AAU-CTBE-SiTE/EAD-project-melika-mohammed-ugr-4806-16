@@ -27,17 +27,38 @@ export function EmptyState({ title, children }: { title: string; children: React
   )
 }
 
+type ErrorProps = { title?: string; message: string; onRetry?: () => void }
+
 // role="alert" makes a screen reader say the message at once.
-export function ErrorMessage({ message, onRetry }: { message: string; onRetry?: () => void }) {
+export function ErrorMessage({ title, message, onRetry }: ErrorProps) {
   return (
     <div className="error-message" role="alert">
       <CircleAlert size={20} aria-hidden />
-      <p>{message}</p>
+      <p>
+        {title && <strong>{title}</strong>}
+        {message}
+      </p>
       {onRetry && (
         <button type="button" className="button secondary" onClick={onRetry}>
           Try again
         </button>
       )}
+    </div>
+  )
+}
+
+type ActionProps = { success?: string; failed?: { title: string; message: string } }
+
+// The result of the last action, from useAction.
+export function ActionMessage({ success, failed }: ActionProps) {
+  return (
+    <div className="action-message">
+      {success && (
+        <p className="notice" role="status">
+          {success}
+        </p>
+      )}
+      {failed && <ErrorMessage {...failed} />}
     </div>
   )
 }

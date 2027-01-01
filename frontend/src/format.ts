@@ -12,6 +12,11 @@ export function date(isoDate: string) {
   return parse(isoDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
+// "2027-01-01T19:12:53Z" becomes "1 Jan 2027", in the time zone of the reader.
+export function dayOf(instant: string) {
+  return new Date(instant).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
 // Whole days from today. It is negative when the date has passed.
 export function daysUntil(isoDate: string) {
   const today = new Date()

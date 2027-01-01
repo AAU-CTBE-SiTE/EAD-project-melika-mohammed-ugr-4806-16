@@ -1,42 +1,40 @@
-import { useSearchParams } from 'react-router'
+import { Plus } from 'lucide-react'
+import { Link } from 'react-router'
 import { EQUB_STATUSES, getEqubs, type EqubStatus } from '../api.ts'
 import EqubCard from '../components/EqubCard.tsx'
 import PageButtons from '../components/PageButtons.tsx'
 import { EmptyState, ErrorMessage, LoadingCards } from '../components/States.tsx'
+import StatusFilter from '../components/StatusFilter.tsx'
 import { statusName } from '../components/StatusLabel.tsx'
+import { getUser } from '../session.ts'
+import { useListParams } from '../useListParams.ts'
 import { useLoad } from '../useLoad.ts'
 
 const PAGE_SIZE = 6
+const FILTERS = [
+  { value: null, label: 'All' },
+  ...EQUB_STATUSES.map((status) => ({ value: status, label: statusName(status) })),
+]
 
 export default function EqubListPage() {
-  // The filter and the page are in the address, so refresh and the Back button keep them.
-  const [params, setParams] = useSearchParams()
-  const status = params.get('status') as EqubStatus | null
-  const page = Math.max(1, Math.floor(Number(params.get('page'))) || 1)
-
-  const { data, error, retry } = useLoad(`${status} ${page}`, () => getEqubs(status, page - 1, PAGE_SIZE))
-
-  // A new filter always starts at page 1.
-  function show(newStatus: EqubStatus | null, newPage = 1) {
-    setParams({
-      ...(newStatus && { status: newStatus }),
-      ...(newPage > 1 && { page: String(newPage) }),
-    })
-  }
+  const { status, page, show } = useListParams<EqubStatus>()
+  const { data, error, reload } = useLoad(`${status} ${page}`, () => getEqubs(status, page - 1, PAGE_SIZE))
 
   return (
     <>
       <title>Equbs · Equb Manager</title>
-      <h1>Equbs</h1>
-      <div className="filter" role="group" aria-label="Filter by status">
-        {[null, ...EQUB_STATUSES].map((option) => (
-          <button key={option} type="button" aria-pressed={option === status} onClick={() => show(option)}>
-            {option ? statusName(option) : 'All'}
-          </button>
-        ))}
+      <div className="page-head">
+        <h1>Equbs</h1>
+        {getUser()?.role === 'ADMIN' && (
+          <Link className="button" to="/equbs/new">
+            <Plus size={18} aria-hidden />
+            New equb
+          </Link>
+        )}
       </div>
+      <StatusFilter options={FILTERS} current={status} onChange={(newStatus) => show(newStatus)} />
 
-      {error && <ErrorMessage message={error} onRetry={retry} />}
+      {error && <ErrorMessage message={error} onRetry={reload} />}
       {!data && !error && <LoadingCards count={PAGE_SIZE} />}
       {data?.content.length === 0 && (
         <EmptyState title="No equbs here">
@@ -45,8 +43,8 @@ export default function EqubListPage() {
       )}
       {data && (
         <div className="card-grid">
-          {data.content.map((summary) => (
-            <EqubCard key={summary.equb.id} summary={summary} />
+          {data.content.map((equb) => (
+            <EqubCard key={equb.id} equb={equb} />
           ))}
         </div>
       )}

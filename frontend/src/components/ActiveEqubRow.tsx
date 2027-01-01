@@ -1,16 +1,20 @@
-import { potOf, type EqubSummary } from '../api.ts'
+import { Link } from 'react-router'
+import { potOf, type ActiveEqub } from '../api.ts'
 import { date, daysFromNow, money } from '../format.ts'
 import EqubProgress, { progressText } from './EqubProgress.tsx'
 
 // One line in the ADMIN's list of active equbs.
-export default function ActiveEqubRow({ summary }: { summary: EqubSummary }) {
-  const { equb, currentRound } = summary
+export default function ActiveEqubRow({ equb, currentRound }: ActiveEqub) {
   return (
     <li className="card active-row">
-      <EqubProgress summary={summary} highlighted={currentRound?.roundNo} small />
+      <EqubProgress equb={equb} highlighted={currentRound?.roundNo} small />
       <div>
-        <h3>{equb.name}</h3>
-        <p>{progressText(summary)}</p>
+        <h3>
+          <Link className="card-link" to={`/equbs/${equb.id}`}>
+            {equb.name}
+          </Link>
+        </h3>
+        <p>{progressText(equb)}</p>
       </div>
       {currentRound && (
         <>
@@ -24,7 +28,7 @@ export default function ActiveEqubRow({ summary }: { summary: EqubSummary }) {
           </div>
         </>
       )}
-      <p className="pot-chip">Pot {money(potOf(summary))}</p>
+      <p className="pot-chip">Pot {money(potOf(equb))}</p>
     </li>
   )
 }

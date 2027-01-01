@@ -1,4 +1,4 @@
-import { LayoutDashboard, LogOut, UsersRound } from 'lucide-react'
+import { LayoutDashboard, LogOut, ReceiptText, UsersRound } from 'lucide-react'
 import { useEffect } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { getUser, logOut, type Role } from '../session.ts'
@@ -9,6 +9,8 @@ const MENU: { to: string; label: string; icon: typeof LogOut; roles: Role[] }[] 
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['USER'] },
   { to: '/admin', label: 'Overview', icon: LayoutDashboard, roles: ['ADMIN'] },
   { to: '/equbs', label: 'Equbs', icon: UsersRound, roles: ['USER', 'ADMIN'] },
+  { to: '/payments', label: 'Payments', icon: ReceiptText, roles: ['USER'] },
+  { to: '/review', label: 'Review', icon: ReceiptText, roles: ['ADMIN'] },
 ]
 
 // The frame around every page after login. On a phone, CSS moves the menu to the bottom.

@@ -1,4 +1,5 @@
-import { countEqubs, EQUB_STATUSES, getActiveEqubs, potOf, type EqubSummary } from '../api.ts'
+import { Link } from 'react-router'
+import { countEqubs, EQUB_STATUSES, getActiveEqubs, potOf, type ActiveEqub } from '../api.ts'
 import ActiveEqubRow from '../components/ActiveEqubRow.tsx'
 import Attention from '../components/Attention.tsx'
 import CountUp from '../components/CountUp.tsx'
@@ -16,19 +17,19 @@ async function loadOverview() {
 }
 
 // Dates such as "2027-02-05" are in the right order when they are sorted as text.
-function byDueDate(a: EqubSummary, b: EqubSummary) {
+function byDueDate(a: ActiveEqub, b: ActiveEqub) {
   return (a.currentRound?.dueDate ?? '').localeCompare(b.currentRound?.dueDate ?? '')
 }
 
 export default function AdminDashboardPage() {
-  const { data, error, retry } = useLoad('overview', loadOverview)
+  const { data, error, reload } = useLoad('overview', loadOverview)
 
   return (
     <>
       <title>Overview · Equb Manager</title>
       <Hero>{data && <ActivePots equbs={data.active} />}</Hero>
 
-      {error && <ErrorMessage message={error} onRetry={retry} />}
+      {error && <ErrorMessage message={error} onRetry={reload} />}
       {!data && !error && <LoadingCards count={6} />}
       {data && (
         <>
@@ -49,8 +50,8 @@ export default function AdminDashboardPage() {
             </EmptyState>
           )}
           <ul className="active-list">
-            {data.active.map((summary) => (
-              <ActiveEqubRow key={summary.equb.id} summary={summary} />
+            {data.active.map((active) => (
+              <ActiveEqubRow key={active.equb.id} {...active} />
             ))}
           </ul>
         </>
@@ -60,8 +61,8 @@ export default function AdminDashboardPage() {
 }
 
 // Inside the navy band: all active pots together, and the equb that is due first.
-function ActivePots({ equbs }: { equbs: EqubSummary[] }) {
-  const total = equbs.reduce((sum, summary) => sum + potOf(summary), 0)
+function ActivePots({ equbs }: { equbs: ActiveEqub[] }) {
+  const total = equbs.reduce((sum, { equb }) => sum + potOf(equb), 0)
   const next = equbs[0]
   const round = next?.currentRound
 
@@ -78,10 +79,10 @@ function ActivePots({ equbs }: { equbs: EqubSummary[] }) {
       </div>
       {round && (
         <figure>
-          <EqubProgress summary={next} highlighted={round.roundNo} />
+          <EqubProgress equb={next.equb} highlighted={round.roundNo} />
           <figcaption>
             Due next
-            <b>{next.equb.name}</b>
+            <Link to={`/equbs/${next.equb.id}`}>{next.equb.name}</Link>
             {date(round.dueDate)}, {daysFromNow(round.dueDate)}
           </figcaption>
         </figure>

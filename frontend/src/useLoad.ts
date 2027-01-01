@@ -1,30 +1,39 @@
 import { useEffect, useState } from 'react'
 
-type Result<T> = { key: string; data?: T; error?: string }
+type Result<T> = { key: string; request: string; data?: T; error?: string }
 
-// Loads data for a page. While it loads, both data and error are empty.
-// "key" names what is loaded. When it changes, the hook loads again.
-export function useLoad<T>(key: string, load: () => Promise<T>) {
-  const [attempt, setAttempt] = useState(0)
+// Loads data for a page. The first time, both data and error are empty while it loads.
+// "key" names what is loaded. When it changes, the old data disappears and the new data loads.
+// reload(), or a new "version", loads the same thing again and keeps the old data until the answer arrives.
+export function useLoad<T>(key: string, load: () => Promise<T>, version = 0) {
+  const [reloads, setReloads] = useState(0)
   const [result, setResult] = useState<Result<T>>()
-  const currentKey = `${key}#${attempt}`
+  const request = `${key}#${reloads}#${version}`
 
   useEffect(() => {
     // If the user changes the filter quickly, an old answer may arrive last. It is then ignored.
     let ignore = false
     load()
-      .then((data) => !ignore && setResult({ key: currentKey, data }))
-      .catch((error: Error) => !ignore && setResult({ key: currentKey, error: error.message }))
+      .then((data) => !ignore && setResult({ key, request, data }))
+      .catch((error: Error) => !ignore && setResult({ key, request, error: error.message }))
     return () => {
       ignore = true
     }
-  }, [currentKey]) // "load" is a new function on each render, so the key decides instead.
+  }, [request]) // "load" is a new function on each render, so the request name decides instead.
 
   // A result of another key is old, so it counts as "still loading".
-  const current = result?.key === currentKey ? result : undefined
+  const current = result?.key === key ? result : undefined
+
+  function reload() {
+    if (current?.error) setResult(undefined) // "Try again" shows the loading state.
+    setReloads((count) => count + 1)
+  }
+
   return {
     data: current?.data,
     error: current?.error,
-    retry: () => setAttempt(attempt + 1),
+    loading: current?.request !== request,
+    reload,
+    reloads,
   }
 }

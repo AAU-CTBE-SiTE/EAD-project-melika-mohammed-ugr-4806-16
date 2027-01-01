@@ -1,29 +1,36 @@
 import { CircleCheck, Coins, UsersRound } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { hasStarted, potOf, type EqubSummary } from '../api.ts'
+import { Link } from 'react-router'
+import { hasStarted, potOf, type Equb } from '../api.ts'
 import { money } from '../format.ts'
 import EqubProgress, { progressText } from './EqubProgress.tsx'
 import StatusLabel from './StatusLabel.tsx'
 
-type Props = { summary: EqubSummary; myTurn?: number | null; children?: ReactNode }
+// The class in styles.css that changes the colours of a card or of the big wheel. The other states look normal.
+export const LOOKS: Partial<Record<Equb['status'], string>> = { COMPLETED: 'done', CANCELLED: 'quiet' }
 
+type Props = { equb: Equb; myTurn?: number | null; children?: ReactNode }
+
+// The link on the name covers the whole card, see .card-link in styles.css.
 // "children" is an extra line at the bottom, such as the member's own turn.
-export default function EqubCard({ summary, myTurn, children }: Props) {
-  const { equb, memberCount } = summary
-
+export default function EqubCard({ equb, myTurn, children }: Props) {
   return (
-    <article className={`card equb-card ${equb.status === 'CANCELLED' ? 'quiet' : ''}`}>
+    <article className={`card equb-card ${LOOKS[equb.status] ?? ''}`}>
       <header>
-        <EqubProgress summary={summary} highlighted={myTurn} small />
+        <EqubProgress equb={equb} highlighted={myTurn} small />
         <div>
-          <h3>{equb.name}</h3>
+          <h3>
+            <Link className="card-link" to={`/equbs/${equb.id}`}>
+              {equb.name}
+            </Link>
+          </h3>
           <StatusLabel status={equb.status} />
         </div>
       </header>
 
       <p className="pot">
         <span>{hasStarted(equb) ? 'Pot' : 'Pot when full'}</span>
-        <strong>{money(potOf(summary))}</strong>
+        <strong>{money(potOf(equb))}</strong>
       </p>
 
       <ul className="facts">
@@ -33,11 +40,11 @@ export default function EqubCard({ summary, myTurn, children }: Props) {
         </li>
         <li>
           <UsersRound size={16} aria-hidden />
-          {memberCount} {memberCount === 1 ? 'member' : 'members'}
+          {equb.memberCount} {equb.memberCount === 1 ? 'member' : 'members'}
         </li>
         <li>
           <CircleCheck size={16} aria-hidden />
-          {progressText(summary)}
+          {progressText(equb)}
         </li>
       </ul>
 

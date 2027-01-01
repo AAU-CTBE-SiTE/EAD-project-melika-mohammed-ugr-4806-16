@@ -1,5 +1,6 @@
 import { CalendarClock, ReceiptText } from 'lucide-react'
-import { getWaitingPayments, type EqubSummary } from '../api.ts'
+import { Link } from 'react-router'
+import { getPayments, type ActiveEqub } from '../api.ts'
 import { date, daysFromNow, daysUntil, money } from '../format.ts'
 import { useLoad } from '../useLoad.ts'
 import { ErrorMessage } from './States.tsx'
@@ -8,13 +9,12 @@ const DUE_SOON_DAYS = 7
 const MAX_ROWS = 3
 
 // What the ADMIN should look at first. "equbs" are the active equbs, and the earliest due date is first.
-export default function Attention({ equbs }: { equbs: EqubSummary[] }) {
+export default function Attention({ equbs }: { equbs: ActiveEqub[] }) {
   // The payments load on their own. If payment-service is down, the rest of the page still works.
-  const { data: payments, error, retry } = useLoad('waiting-payments', () => getWaitingPayments(MAX_ROWS))
+  const { data: payments, error, reload } = useLoad('waiting-payments', () => getPayments('SUBMITTED', 0, MAX_ROWS))
 
   // Rounds that are already late have a negative number of days, so they are included.
   const dueSoon = equbs.filter(({ currentRound }) => currentRound && daysUntil(currentRound.dueDate) <= DUE_SOON_DAYS)
-  const equbName = (id: number) => equbs.find(({ equb }) => equb.id === id)?.equb.name ?? `equb ${id}`
 
   return (
     <div className="attention">
@@ -23,17 +23,19 @@ export default function Attention({ equbs }: { equbs: EqubSummary[] }) {
           <span className="icon-tile">
             <ReceiptText size={22} aria-hidden />
           </span>
-          <h3>Payments waiting for review</h3>
+          <h3>
+            <Link to="/review">Payments waiting for review</Link>
+          </h3>
           {payments && <strong>{payments.totalElements}</strong>}
         </header>
-        {error && <ErrorMessage message={error} onRetry={retry} />}
+        {error && <ErrorMessage message={error} onRetry={reload} />}
         {!payments && !error && <p>Loading…</p>}
         {payments?.totalElements === 0 && <p>No payment is waiting.</p>}
         <ul>
           {payments?.content.map((payment) => (
             <li key={payment.id}>
               <span>
-                <b>{payment.username}</b> in {equbName(payment.equbId)}, round {payment.roundNo}
+                <b>{payment.username}</b> in {payment.equbName}, round {payment.roundNo}
               </span>
               <b>{money(payment.amount)}</b>
             </li>
@@ -55,7 +57,7 @@ export default function Attention({ equbs }: { equbs: EqubSummary[] }) {
           {dueSoon.slice(0, MAX_ROWS).map(({ equb, currentRound }) => (
             <li key={equb.id}>
               <span>
-                <b>{equb.name}</b>, round {currentRound!.roundNo}
+                <Link to={`/equbs/${equb.id}`}>{equb.name}</Link>, round {currentRound!.roundNo}
               </span>
               <span>
                 {date(currentRound!.dueDate)}, <b>{daysFromNow(currentRound!.dueDate)}</b>

@@ -46,7 +46,12 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 // The backend sends errors as ProblemDetail: { title, status, detail, errors }.
 async function toApiError(response: Response) {
   const problem = await response.json().catch(() => ({})) // The body may not be JSON.
-  const message = problem.detail ?? `The server answered with an error (${response.status}).`
+  // Without a detail, the error comes from the Gateway itself, for example because a service is stopped.
+  const message =
+    problem.detail ??
+    (response.status >= 500
+      ? 'A part of the system is not available now. Try again in a moment.'
+      : `The server answered with an error (${response.status}).`)
   return new ApiError(message, problem.errors)
 }
 
@@ -54,6 +59,9 @@ async function toApiError(response: Response) {
 
 export const EQUB_STATUSES = ['DRAFT', 'OPEN', 'ACTIVE', 'COMPLETED', 'CANCELLED'] as const
 export type EqubStatus = (typeof EQUB_STATUSES)[number]
+
+export const PAYMENT_STATUSES = ['SUBMITTED', 'CONFIRMED', 'REJECTED'] as const
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number]
 
 export type Equb = {
   id: number
@@ -63,19 +71,45 @@ export type Equb = {
   roundDays: number
   startDate: string | null
   status: EqubStatus
+  memberCount: number
+  paidRounds: number
 }
-type Member = { userId: number; username: string }
-type Round = { roundNo: number; recipient: Member; status: 'COLLECTING' | 'PAID_OUT'; dueDate: string }
-type MyEqub = { equb: Equb; payoutTurn: number | null; payoutDueDate: string | null }
+export type NewEqub = {
+  name: string
+  contributionAmount: number | null
+  memberLimit: number | null
+  roundDays: number | null
+}
+export type Member = { userId: number; username: string }
+export type Round = {
+  roundNo: number
+  recipient: Member
+  status: 'COLLECTING' | 'PAID_OUT'
+  dueDate: string
+  paidOutAt: string | null
+}
+// Only an ADMIN gets "members", and only a member gets "ownStatus".
+export type RoundStatus = {
+  roundNo: number
+  paidCount: number
+  memberCount: number
+  ownStatus?: PaymentStatus | 'NOT_SUBMITTED'
+  members?: (Member & { paid: boolean })[]
+}
+export type MyEqub = { equb: Equb; payoutTurn: number | null; payoutDueDate: string | null }
+export type Payment = {
+  id: number
+  equbId: number
+  roundNo: number
+  username: string
+  amount: number
+  reference: string
+  status: PaymentStatus
+  submittedAt: string
+}
 type Page<T> = { content: T[]; page: number; totalElements: number; totalPages: number }
 
-export type Payment = { id: number; equbId: number; roundNo: number; username: string; amount: number }
-
-// One equb with what its card needs. currentRound is the round that collects money now.
-export type EqubSummary = { equb: Equb; memberCount: number; paidRounds: number; currentRound?: Round }
-export type MyEqubSummary = EqubSummary & Pick<MyEqub, 'payoutTurn' | 'payoutDueDate'>
-
-// ---- Calls ----
+// ---- Login ----
 
 export function login(username: string, password: string) {
   return request<{ token: string }>('POST', '/api/auth/login', { username, password })
@@ -85,55 +119,117 @@ export function register(username: string, password: string) {
   return request<{ username: string }>('POST', '/api/auth/register', { username, password })
 }
 
+// ---- Read equbs ----
+
 // page starts at 0, as in the backend. Without a status it returns every equb.
-export async function getEqubs(status: EqubStatus | null, page: number, size: number) {
-  const query = new URLSearchParams({ page: String(page), size: String(size) })
-  if (status) query.set('status', status)
-  const result = await request<Page<Equb>>('GET', `/api/equbs?${query}`)
-  return { ...result, content: await Promise.all(result.content.map(addNumbers)) }
+export function getEqubs(status: EqubStatus | null, page: number, size: number) {
+  return request<Page<Equb>>('GET', `/api/equbs?${listQuery(status, page, size)}`)
 }
 
-export async function getMyEqubs(): Promise<MyEqubSummary[]> {
-  const mine = await request<MyEqub[]>('GET', '/api/equbs/mine')
-  return Promise.all(
-    mine.map(async ({ equb, ...turn }) => ({ ...(await addNumbers(equb)), ...turn })),
-  )
+export function getEqub(id: number | string) {
+  return request<{ equb: Equb; members: Member[] }>('GET', `/api/equbs/${id}`)
 }
 
-// Every active equb, for the totals of the ADMIN. The backend gives at most 100 on one page.
-export async function getActiveEqubs() {
-  const first = await getEqubs('ACTIVE', 0, 100)
-  const all = first.content
-  for (let page = 1; page < first.totalPages; page++) {
-    all.push(...(await getEqubs('ACTIVE', page, 100)).content)
-  }
-  return all
+// The list is empty until the equb starts.
+export function getRounds(id: number | string) {
+  return request<Round[]>('GET', `/api/equbs/${id}/rounds`)
 }
 
-// The oldest payments that an ADMIN must confirm or reject. totalElements counts all of them.
-export function getWaitingPayments(size: number) {
-  return request<Page<Payment>>('GET', `/api/payments?status=SUBMITTED&size=${size}`)
+export function getMyEqubs() {
+  return request<MyEqub[]>('GET', '/api/equbs/mine')
+}
+
+// Who has paid in the current round. This asks payment-service, so it can fail when the rest works.
+export function getRoundStatus(id: number) {
+  return request<RoundStatus>('GET', `/api/equbs/${id}/rounds/current/status`)
 }
 
 // Asks for a page with one equb, because only the total is needed.
 export async function countEqubs(status: EqubStatus) {
-  const result = await request<Page<Equb>>('GET', `/api/equbs?status=${status}&size=1`)
-  return result.totalElements
+  return (await getEqubs(status, 0, 1)).totalElements
 }
 
-// The list does not say how many members an equb has or how many rounds are paid out.
-// So each card needs its own requests. They run at the same time.
-async function addNumbers(equb: Equb): Promise<EqubSummary> {
-  const [detail, rounds] = await Promise.all([
-    request<{ members: Member[] }>('GET', `/api/equbs/${equb.id}`),
-    hasStarted(equb) ? request<Round[]>('GET', `/api/equbs/${equb.id}/rounds`) : [],
-  ])
-  return {
-    equb,
-    memberCount: detail.members.length,
-    paidRounds: rounds.filter((round) => round.status === 'PAID_OUT').length,
-    currentRound: rounds.find((round) => round.status === 'COLLECTING'),
+// Every active equb with the round that collects money now, for the Overview of the ADMIN.
+// The backend gives at most 100 equbs on one page.
+export async function getActiveEqubs() {
+  const first = await getEqubs('ACTIVE', 0, 100)
+  const equbs = first.content
+  for (let page = 1; page < first.totalPages; page++) {
+    equbs.push(...(await getEqubs('ACTIVE', page, 100)).content)
   }
+  return Promise.all(equbs.map(async (equb) => ({ equb, currentRound: findCurrentRound(await getRounds(equb.id)) })))
+}
+export type ActiveEqub = { equb: Equb; currentRound?: Round }
+
+// ---- Change equbs ----
+
+export function createEqub(equb: NewEqub) {
+  return request<Equb>('POST', '/api/equbs', equb)
+}
+
+export function changeEqub(id: number, action: 'open' | 'start' | 'cancel' | 'join') {
+  return request<unknown>('POST', `/api/equbs/${id}/${action}`)
+}
+
+// Returns the round that was paid out.
+export function payOut(id: number) {
+  return request<Round>('POST', `/api/equbs/${id}/rounds/current/payout`)
+}
+
+// ---- Payments ----
+
+// An ADMIN gets all payments, and a USER only their own. The backend decides this from the token.
+export async function getPayments(status: PaymentStatus | null, page: number, size: number) {
+  const result = await request<Page<Payment>>('GET', `/api/payments?${listQuery(status, page, size)}`)
+  // A payment has only the id of its equb. Each name is asked for once.
+  const ids = [...new Set(result.content.map((payment) => payment.equbId))]
+  const names = new Map(await Promise.all(ids.map(async (id) => [id, await getEqubName(id)] as const)))
+  return {
+    ...result,
+    content: result.content.map((payment) => ({ ...payment, equbName: names.get(payment.equbId)! })),
+  }
+}
+export type NamedPayment = Payment & { equbName: string }
+
+export function submitPayment(equbId: number, amount: number, reference: string) {
+  return request<Payment>('POST', '/api/payments', { equbId, amount, reference })
+}
+
+export function decidePayment(id: number, decision: 'confirm' | 'reject') {
+  return request<Payment>('POST', `/api/payments/${id}/${decision}`)
+}
+
+// The payments the member must still send: one for each active equb without a payment in this round.
+export async function getPaymentsToSend(): Promise<PaymentToSend[]> {
+  const active = (await getMyEqubs()).map((mine) => mine.equb).filter((equb) => equb.status === 'ACTIVE')
+  const all = await Promise.all(
+    active.map(async (equb) => {
+      const [status, rounds] = await Promise.all([getRoundStatus(equb.id), getRounds(equb.id)])
+      return { equb, round: findCurrentRound(rounds)!, ownStatus: status.ownStatus }
+    }),
+  )
+  return all.filter(({ ownStatus }) => ownStatus === 'NOT_SUBMITTED' || ownStatus === 'REJECTED')
+}
+export type PaymentToSend = { equb: Equb; round: Round; ownStatus: RoundStatus['ownStatus'] }
+
+// ---- Small helpers ----
+
+function listQuery(status: string | null, page: number, size: number) {
+  const query = new URLSearchParams({ page: String(page), size: String(size) })
+  if (status) query.set('status', status)
+  return query
+}
+
+// If equb-service is down, the list of payments still works, with a number in place of the name.
+function getEqubName(id: number) {
+  return getEqub(id).then(
+    ({ equb }) => equb.name,
+    () => `Equb ${id}`,
+  )
+}
+
+export function findCurrentRound(rounds: Round[]) {
+  return rounds.find((round) => round.status === 'COLLECTING')
 }
 
 export function hasStarted(equb: Equb) {
@@ -142,6 +238,6 @@ export function hasStarted(equb: Equb) {
 
 // What one member receives. After the start nobody can join, so the pot is fixed.
 // Before the start this is the pot of a full equb.
-export function potOf({ equb, memberCount }: EqubSummary) {
-  return equb.contributionAmount * (hasStarted(equb) ? memberCount : equb.memberLimit)
+export function potOf(equb: Equb) {
+  return equb.contributionAmount * (hasStarted(equb) ? equb.memberCount : equb.memberLimit)
 }
