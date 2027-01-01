@@ -35,11 +35,11 @@ Running now:
 | auth-user-service | Registers users, logs them in and signs their tokens | auth_db |
 | equb-service | Manages equbs, members, rounds and payouts | equb_db |
 | payment-service | Records payments, which an ADMIN confirms or rejects | payment_db |
+| frontend | The website for members and ADMINs, on port 3000 | none |
 
 Planned:
 
 - ai-service
-- the frontend
 
 ## Design choices
 

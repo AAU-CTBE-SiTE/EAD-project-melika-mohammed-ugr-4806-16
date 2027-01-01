@@ -1,0 +1,14 @@
+# Files that Docker must not copy into the image build.
+
+# The address comes from the build argument, and not from a local .env file.
+.env
+.env.example
+
+# Docker installs the libraries and builds the files itself.
+node_modules
+dist
+
+# Not needed for the build
+.gitignore
+.dockerignore
+Dockerfile
